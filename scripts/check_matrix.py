@@ -3,10 +3,13 @@
 """校验企业微信能力清单的完整性。
 
 检查项：
-1. 每个能力项固定 8 列：编号 + AC1 要求的 6 栏 + 第 8 列官方文档与查阅日期，且 6 栏非空；
-2. 第 8 列同时包含 developer.work.weixin.qq.com 官方文档链接与查阅日期，接口路径栏不得混排链接与日期；
-3. 查阅日期为合法 YYYY-MM-DD，且不晚于运行当天；
-4. 编号唯一，分类覆盖 AUTH、CT、EC、MSG、TB、CB、AR。
+1. 主表每个能力项固定 6 列：能力名 + 接口路径、所需权限、调用频率限制、管理后台配置、
+   个人信息字段与对接点，6 列均不得为空；
+2. 官方文档链接与抓取日期在独立的链接表（编号/官方文档链接/抓取日期）：每行都必须有
+   https 链接与合法日期，21 行与主表编号一一对应，无重复、无遗漏、无多余；
+3. 接口路径栏不得混排官方文档链接与日期；
+4. 链接 doc id 与 scripts/wecom_paths.py 的映射一致（文档 id ↔ 接口语义 ↔ 端点特征）；
+5. 查阅日期合法且不晚于运行当天；编号唯一，分类覆盖 AUTH、CT、EC、MSG、TB、CB、AR。
 
 退出码：0 全部通过；1 存在缺失；2 文件或参数错误。
 """
@@ -20,21 +23,20 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wecom_paths
 
-ID_RE = re.compile(r"^([A-Z]{2,4}-[0-9]{2}|AR)$")
+ID_RE = re.compile(r"^((AUTH|CT|EC|MSG|TB|CB)-[0-9]{2}|AR)(?:\s+|$)")
 DOC_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0-9]+)")
-DATE_RE = re.compile(r"查阅 ([0-9]{4})-([0-9]{2})-([0-9]{2})")
+DATE_CELL_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 SEP_CELL_RE = re.compile(r"^:?-{3,}:?$")
 
-EXPECTED_COLS = 8
+EXPECTED_COLS = 6
 COLUMNS = [
+    (0, "能力名"),
     (1, "接口路径"),
-    (2, "应用类型与权限"),
+    (2, "所需权限"),
     (3, "调用频率限制"),
     (4, "管理后台配置"),
-    (5, "个人信息字段"),
-    (6, "一期对接点"),
+    (5, "个人信息字段与对接点"),
 ]
-DOC_COL = 7
 MIN_CELL_CHARS = 4
 MIN_ROWS = 21
 MIN_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 8, "MSG": 3, "TB": 2, "CB": 3, "AR": 1}
@@ -63,8 +65,14 @@ def parse_date(text):
         return None
 
 
-def load_rows(path):
+def row_id(cell):
+    match = ID_RE.match(cell)
+    return match.group(1) if match else None
+
+
+def load(path):
     rows = []
+    links = []
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
         if not line.lstrip().startswith("|"):
             continue
@@ -73,25 +81,28 @@ def load_rows(path):
             continue
         if cells[0] == "编号" or cells[0].startswith("---"):
             continue
-        if not ID_RE.match(cells[0]):
+        id_value = row_id(cells[0])
+        if not id_value:
+            continue
+        if len(cells) == 3 and "https://" in cells[1]:
+            links.append((number, cells))
             continue
         rows.append((number, cells))
-    return rows
+    return rows, links
 
 
-def validate(rows, today):
+def validate(rows, links, today):
     findings = []
     seen = set()
     dup = []
     missing = 0
-    no_link = 0
-    no_date = 0
     path_mix = 0
+    bad_cols = 0
     bad_date = 0
     path_mismatch = 0
 
     for line_no, cells in rows:
-        item = cells[0]
+        item = row_id(cells[0])
         problems = []
         if item in seen:
             dup.append(item)
@@ -99,7 +110,8 @@ def validate(rows, today):
         seen.add(item)
 
         if len(cells) != EXPECTED_COLS:
-            problems.append("列数应为 8 列")
+            problems.append("列数应为 6 列，实为 " + str(len(cells)))
+            bad_cols += 1
         for index, name in COLUMNS:
             cell = cells[index] if index < len(cells) else ""
             if len(cell) < MIN_CELL_CHARS:
@@ -107,40 +119,57 @@ def validate(rows, today):
                 missing += 1
 
         path_cell = cells[1] if len(cells) > 1 else ""
-        doc_cell = cells[DOC_COL] if len(cells) > DOC_COL else ""
-        doc_match = DOC_RE.search(doc_cell)
-        doc_id = doc_match.group(1) if doc_match else ""
-        mapping_problems = wecom_paths.check_row(item, doc_id, path_cell)
-        if mapping_problems:
-            path_mismatch += 1
-            problems.extend(mapping_problems)
         if DOC_RE.search(path_cell):
             problems.append("接口路径栏混入官方文档链接")
             path_mix += 1
-        if not DOC_RE.search(doc_cell):
-            problems.append("官方文档栏缺链接")
-            no_link += 1
-        match = DATE_RE.search(doc_cell)
-        if not match:
-            problems.append("官方文档栏缺查阅日期")
-            no_date += 1
-            bad_date += 1
-        else:
-            parsed = parse_date("-".join(match.groups()))
-            if parsed is None:
-                problems.append("查阅日期格式错误")
-                bad_date += 1
-            elif parsed > today:
-                problems.append("查阅日期晚于运行当天")
-                bad_date += 1
-            elif parsed < dt.date(2020, 1, 1):
-                problems.append("查阅日期早于 2020-01-01")
-                bad_date += 1
-
         findings.append((item, problems))
 
+    link_seen = {}
+    for line_no, cells in links:
+        item = row_id(cells[0])
+        problems = []
+        if item in link_seen:
+            problems.append("链接表编号重复")
+        link_seen[item] = (line_no, cells)
+        match = DOC_RE.search(cells[1])
+        if len(cells) != 3:
+            problems.append("链接表应为 3 列")
+        if not match:
+            problems.append("链接表缺官方文档链接")
+        date_text = cells[2] if len(cells) > 2 else ""
+        if not DATE_CELL_RE.match(date_text):
+            problems.append("链接表抓取日期格式错误")
+            bad_date += 1
+        else:
+            parsed = parse_date(date_text)
+            if parsed is None:
+                problems.append("抓取日期非法")
+                bad_date += 1
+            elif parsed > today:
+                problems.append("抓取日期晚于运行当天")
+                bad_date += 1
+            elif parsed < dt.date(2020, 1, 1):
+                problems.append("抓取日期早于 2020-01-01")
+                bad_date += 1
+        if match and item in wecom_paths.PATHS:
+            doc_id = match.group(1)
+            expected = wecom_paths.PATHS[item]["doc"]
+            if doc_id != expected:
+                problems.append("链接 doc id 与映射不符: 应为 " + expected)
+                path_mismatch += 1
+        findings.append((item + "（链接表）", problems))
+
+    matrix_ids = [item for item, _ in findings if not item.endswith("（链接表）")]
+    link_ids = [item for item in link_seen]
+    missing_links = [item for item in matrix_ids if item not in link_seen]
+    extra_links = [item for item in link_ids if item not in matrix_ids]
+    for item in missing_links:
+        findings.append((item + "（链接表）", ["链接表缺该编号"]))
+    for item in extra_links:
+        findings.append((item + "（链接表）", ["链接表多出主表没有的编号"]))
+
     counts = {}
-    for item, _ in findings:
+    for item in matrix_ids:
         key = item.split("-")[0]
         counts[key] = counts.get(key, 0) + 1
 
@@ -152,24 +181,28 @@ def validate(rows, today):
 
     failed = (
         missing > 0
-        or no_link > 0
-        or no_date > 0
+        or bad_cols > 0
         or path_mix > 0
         or path_mismatch > 0
         or bad_date > 0
         or bool(dup)
-        or len(rows) < MIN_ROWS
+        or len(matrix_ids) < MIN_ROWS
+        or bool(missing_links)
+        or bool(extra_links)
         or bool(coverage)
     )
     stats = {
-        "rows": len(rows),
+        "rows": len(matrix_ids),
+        "cols": EXPECTED_COLS,
         "missing": missing,
-        "no_link": no_link,
-        "no_date": no_date,
+        "bad_cols": bad_cols,
         "path_mix": path_mix,
         "path_mismatch": path_mismatch,
         "bad_date": bad_date,
         "dup": len(dup),
+        "link_rows": len(link_ids),
+        "link_missing": len(missing_links),
+        "link_extra": len(extra_links),
         "counts": counts,
         "coverage": coverage,
         "failed": failed,
@@ -177,12 +210,12 @@ def validate(rows, today):
     return findings, stats
 
 
-def render(path, rows, findings, stats, today):
+def render(path, findings, stats, today):
     lines = []
     lines.append("能力清单完整性校验")
     lines.append("文件: " + path.as_posix())
     lines.append("校验日期: " + today.isoformat())
-    lines.append("规则: 每行 8 列（编号 + 6 栏 + 官方文档与查阅日期）；接口路径栏不混排链接与日期")
+    lines.append("规则: 主表每行 6 列（能力名 + 接口路径/所需权限/频率限制/后台配置/字段与对接点）；官方文档链接与抓取日期在独立链接表；接口路径栏不混排链接")
     lines.append("")
     for item, problems in findings:
         if problems:
@@ -190,12 +223,15 @@ def render(path, rows, findings, stats, today):
         else:
             lines.append("[PASS] " + item)
     lines.append("")
-    lines.append("行数: " + str(stats["rows"]))
+    lines.append("主表行数: " + str(stats["rows"]))
+    lines.append("主表列数: " + str(stats["cols"]))
+    lines.append("列数异常: " + str(stats["bad_cols"]))
     lines.append("缺失栏: " + str(stats["missing"]))
-    lines.append("缺链接: " + str(stats["no_link"]))
-    lines.append("缺日期: " + str(stats["no_date"]))
     lines.append("路径栏混排: " + str(stats["path_mix"]))
     lines.append("文档 id 与接口语义错配: " + str(stats["path_mismatch"]))
+    lines.append("链接表行数: " + str(stats["link_rows"]))
+    lines.append("链接表缺编号: " + str(stats["link_missing"]))
+    lines.append("链接表多余编号: " + str(stats["link_extra"]))
     lines.append("日期异常: " + str(stats["bad_date"]))
     lines.append("重复编号: " + str(stats["dup"]))
     lines.append("分类统计: " + " ".join(key + "=" + str(stats["counts"].get(key, 0)) for key in MIN_BY_CATEGORY))
@@ -226,9 +262,9 @@ def main(argv=None):
     else:
         today = dt.date.today()
 
-    rows = load_rows(path)
-    findings, stats = validate(rows, today)
-    report = render(path, rows, findings, stats, today)
+    rows, links = load(path)
+    findings, stats = validate(rows, links, today)
+    report = render(path, findings, stats, today)
 
     if args.out:
         out = Path(args.out)
@@ -240,11 +276,14 @@ def main(argv=None):
         body = ["TOTAL=" + str(stats["rows"])]
         for key in MIN_BY_CATEGORY:
             body.append(key + "=" + str(stats["counts"].get(key, 0)))
+        body.append("COLS=" + str(stats["cols"]))
+        body.append("LINK_ROWS=" + str(stats["link_rows"]))
         body.append("RESULT=" + ("PASS" if not stats["failed"] else "FAIL"))
         stats_path.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
 
-    summary = "[check_matrix] rows={0} missing={1} no_link={2} no_date={3} bad_date={4} dup={5} path_mix={6} path_mismatch={7} result={8}".format(
-        stats["rows"], stats["missing"], stats["no_link"], stats["no_date"], stats["bad_date"], stats["dup"], stats["path_mix"], stats["path_mismatch"],
+    summary = "[check_matrix] rows={0} cols={1} bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} result={11}".format(
+        stats["rows"], stats["cols"], stats["bad_cols"], stats["missing"], stats["path_mix"], stats["path_mismatch"],
+        stats["link_rows"], stats["link_missing"], stats["link_extra"], stats["bad_date"], stats["dup"],
         "PASS" if not stats["failed"] else "FAIL",
     )
     sys.stdout.write(summary + "\n")

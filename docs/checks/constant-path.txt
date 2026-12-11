@@ -2,7 +2,8 @@
 404 恒定路径：cases=4 status404=1 sql_per_case=1 sql_same=1 params=1 body_len=69 body_same=1 bind_raw=1
 非法输入拒绝：cases=12 status400=1 sql=0 sql_zero=1 body_len=76 body_same=1 audit=12 audit_no_raw=1
 碰撞反例：pairs=6 legacy_collisions=6 rejected_400=12 illegal_404=0 sql_zero=12
-真键变体：aliases=9 rejected_400=9 sql_zero=9 real_key_status=404 real_key_bind_raw=1
+result=PASS
+iases=9 rejected_400=9 sql_zero=9 real_key_status=404 real_key_bind_raw=1
   pair=nul_vs_ctrl legacy_would_collide=1 reject_400=2
   pair=leading_vs_trailing_space legacy_would_collide=1 reject_400=2
   pair=tab_vs_zero_width legacy_would_collide=1 reject_400=2

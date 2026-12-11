@@ -74,13 +74,15 @@
 
 主表只保留 AR 一行（会话内容存档专项）；以下是该专项的 6 个细项，供二期实施时逐项对接。编号 AR-01 至 AR-06 仅用于本文与交付正文内部引用，不进入主表，也不重复计数（主表 AR 行只承载 6 栏）。
 
-| 细项 | 能力 | 接口或事件 | 权限与前提 | 频率与限制 | 官方文档 |
-| --- | --- | --- | --- | --- | --- |
-| AR-01 | 开通与员工告知 | 管理后台开通，无公开 cgi | 单独购买存档版本（办公版、服务版、企业版）；管理员配置；员工客户端不低于 2.8.9 | 配置项，无调用频控 | https://developer.work.weixin.qq.com/document/path/91361 |
-| AR-02 | 拉取会话数据 | 官方 SDK GetChatData | 会话存档 secret；仅开启范围内成员；RSA 私钥解密 | 单次不超过 1000 条；仅可拉取最近 5 天 | https://developer.work.weixin.qq.com/document/path/91774 |
-| AR-03 | 拉取媒体文件 | 官方 SDK GetMediaData | 同 AR-02；媒体文件仍需私钥解密 | 单条按 media_id 拉取；5 天窗口内有效 | https://developer.work.weixin.qq.com/document/path/91774 |
-| AR-04 | 获取开启成员列表 | POST /cgi-bin/msgaudit/get_permit_user_list | 会话存档应用 secret | 受 90312 基础频控约束 | https://developer.work.weixin.qq.com/document/path/91614 |
-| AR-05 | 获取会话同意情况 | POST /cgi-bin/msgaudit/check_single_agree | 会话存档应用 secret | 单次查询不超过 100 条；受 90312 基础频控约束 | https://developer.work.weixin.qq.com/document/path/91782 |
-| AR-06 | 客户同意存档事件 | 事件 msg_audit_approved 推送至本系统回调 | 会话存档能力加客户联系回调配置 | 随事件推送，无请求式频控 | https://developer.work.weixin.qq.com/document/path/92005 |
+| 细项 | 能力 | 接口或事件 | 权限与前提 | 频率与限制 |
+| --- | --- | --- | --- | --- |
+| AR-01 | 开通与员工告知 | 管理后台开通，无公开 cgi | 单独购买存档版本（办公版、服务版、企业版）；管理员配置；员工客户端不低于 2.8.9 | 配置项，无调用频控 |
+| AR-02 | 拉取会话数据 | 官方 SDK GetChatData | 会话存档 secret；仅开启范围内成员；RSA 私钥解密 | 单次不超过 1000 条；仅可拉取最近 5 天 |
+| AR-03 | 拉取媒体文件 | 官方 SDK GetMediaData | 同 AR-02；媒体文件仍需私钥解密 | 单条按 media_id 拉取；5 天窗口内有效 |
+| AR-04 | 获取开启成员列表 | POST /cgi-bin/msgaudit/get_permit_user_list | 会话存档应用 secret | 受 90312 基础频控约束 |
+| AR-05 | 获取会话同意情况 | POST /cgi-bin/msgaudit/check_single_agree | 会话存档应用 secret | 单次查询不超过 100 条；受 90312 基础频控约束 |
+| AR-06 | 客户同意存档事件 | 事件 msg_audit_approved 推送至本系统回调 | 会话存档能力加客户联系回调配置 | 随事件推送，无请求式频控 |
+
+上表只列 5 个字段，官方文档链接与查阅日期不进表，统一放在第 7 节「官方文档与查阅日期」独立表（文档/链接/查阅日期），避免同一条链接在多张表里重复维护。
 
 以上 6 项均已在前 7 节的开通前提、告知与同意、合规风险、实施前提中覆盖；主表只以 AR 一行承载 6 栏，避免重复计数。

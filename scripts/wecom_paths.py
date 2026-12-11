@@ -31,8 +31,8 @@ PATHS = {
     "MSG-01": {"name": "发送应用消息", "doc": "90236", "token": "message/send", "class": "应用消息", "perm": "自建"},
     "MSG-02": {"name": "模板卡片消息", "doc": "101032", "token": "template_card", "class": "应用消息", "perm": "自建"},
     "MSG-03": {"name": "更新模板卡片消息", "doc": "94888", "token": "update_template_card", "class": "应用消息", "perm": "自建"},
-    "TB-01": {"name": "聊天工具栏入口识别", "doc": "91789", "token": "getContext", "class": "聊天工具栏", "perm": "自建+客户联系"},
-    "TB-02": {"name": "获取当前外部联系人", "doc": "100746", "token": "getCurExternalContact", "class": "聊天工具栏", "perm": "自建+客户联系"},
+    "TB-01": {"name": "聊天工具栏入口识别", "doc": "91789", "token": "ww.getContext", "class": "聊天工具栏", "perm": "自建+客户联系"},
+    "TB-02": {"name": "获取当前外部联系人", "doc": "100746", "token": "ww.getCurExternalContact", "class": "聊天工具栏", "perm": "自建+客户联系"},
     "CB-01": {"name": "回调配置与加解密", "doc": "90930", "token": "msg_signature", "class": "回调事件", "perm": "自建"},
     "CB-02": {"name": "成员变更事件", "doc": "90970", "token": "change_contact", "class": "回调事件", "perm": "通讯录"},
     "CB-03": {"name": "外部联系人变更事件", "doc": "92130", "token": "change_external_contact", "class": "回调事件", "perm": "自建+客户联系"},
@@ -49,6 +49,14 @@ PERM_TOKENS = {
     "自建+客户联系": ("自建应用", "客户联系"),
     "存档": ("存档",),
 }
+
+def path_has_token(row_id, path_cell):
+    """校验接口路径栏是否含该编号的端点或方法特征（JS-SDK 行须含 ww.* 方法名）。"""
+    expected = PATHS.get(row_id)
+    if expected is None:
+        return False
+    return expected["token"] in (path_cell or "")
+
 
 def check_row(row_id, doc_id, path_cell):
     """校验一行的文档 id 与接口路径栏是否匹配映射表，返回问题列表（空列表表示通过）。"""

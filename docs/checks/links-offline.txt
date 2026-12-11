@@ -1,6 +1,6 @@
 官方文档链接离线格式检查（不联网）
 扫描文件: README.md docs/capability-matrix.md docs/phase2-scope.md docs/session-archive.md docs/stub-contract.md
-链接出现次数: 33
+链接出现次数: 27
 去重后: 23
 
 [ok] https://developer.work.weixin.qq.com/document/path/91039

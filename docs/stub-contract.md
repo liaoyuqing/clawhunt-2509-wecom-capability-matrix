@@ -48,7 +48,9 @@
 
 ## 6. 侧边栏取数与 400/404 约定
 
-- 侧边栏摘要接口 `GET /api/crm/contacts/{external_userid}` 不接受请求参数指定 org，调用方身份取自本系统会话。
+- 侧边栏摘要接口 `GET /api/crm/contacts/{external_userid}` 不接受请求参数指定 org，也不用 JWT 承载身份（JWT 的 issuer/claim 由调用方自填，跨租户易被复用）。会话身份改用企业微信下发的共享密钥派生签名 token：以该租户登记的企业微信应用 secret 为密钥，对 corp_id、agent_id、org_id、site_id、userid、scope、exp 组成的载荷做 HMAC-SHA256 签名，页面每次请求携带该 token。
+- 校验点按固定顺序执行，任一失败立即返回、不进入资源查询：①签名——用租户 secret 重算 HMAC，并以 hmac.compare_digest 与 token 签名段定长比较，失败返回 401 与定长体 `{"error":"invalid_credential","request_id":"<32 位固定长度>"}`；②租户绑定——token 的 corp_id、agent_id 必须等于本系统该 org_id/site_id 登记的企业微信应用凭据，任一不符即判跨租户，返回 403 与定长体 `{"error":"invalid_scope","request_id":"<32 位固定长度>"}`；③作用域——scope 必须含 crm:contact:read，且 token 的 org_id/site_id 必须等于请求解析出的会话租户，越界同样 403；④有效期——exp 过期返回 401（响应体同签名失败）。401/403 定长、不回显 token、不区分资源是否存在，且不执行任何 SQL。
+- 密钥轮换：secret 按租户独立配置并支持新旧双密钥并行验签一个 token 生命周期；secret 与 token 不得写入仓库、日志或前端产物。
 - 入参先做白名单校验（scripts/constant_path_lookup.py 的 check_external_userid）：必须是字符串、长度 1–64、每个字符都落在可打印 ASCII 范围 0x21–0x7E。不满足即判为非法输入，直接返回 400 与定长响应体 `{"error":"invalid_argument","request_id":"<32 位固定长度>"}`，不查库；告警只记 reason 与 request_id，不记原值。全程不做归一化、折叠、裁剪、补空白或定长填充——不可打印字符不会被「洗掉」，全角字符不会被 NFKC 折成半角，首尾空白不会被抹平，因此不存在把不同 external_userid 映射到同一 key 的可能。
 - 合法输入进入恒定路径查询：不存在 / 越权（org、site 不匹配）/ 已软删除一律返回同一个 404，响应体为定长 JSON `{"error":"not_found","request_id":"<32 位固定长度>"}`；以绑参方式执行同一条 SQL（`SELECT id FROM external_contact WHERE org_id = ? AND site_id = ? AND external_userid = ? AND deleted_at IS NULL LIMIT 1`），命中与否都不提前返回、都执行同一条语句并丢弃结果；external_userid 原值直接绑参，不裁剪不补齐；不伪造 `SELECT 1 ... WHERE id = ''` 之类的补齐查询。
 - 自测 scripts/check_constant_path.py 用内存 sqlite3 与语句记录器断言三组：①四类合法输入（不存在 / 越权 org / 越权 site / 软删除）各执行 1 条相同 SQL、3 个参数、响应体逐字相同且 69 字节；②12 类非法输入（空串、超长、控制符、NUL、前导空白、尾随空白、制表符、零宽字符、全角字符、换行、非字符串、bytes）全部 400、零条 SQL、告警 12 条；③6 组碰撞反例（如 `wm-real\x00` 与 `wm-real\x01`、`" wm-real"` 与 `"wm-real "`、零宽字符与制表符）在旧归一化下会撞成同 key，本实现全部 400 且零查询，另有 9 个真实键的非法变体同样 400，真实键 `wm-real` 仍返回 404 且原值绑参。`python scripts/check_constant_path.py` 退出码 0 表示通过。
