@@ -95,8 +95,12 @@ def cfg_ok(id_value, cell):
 
 
 def pii_ok(id_value, cell):
-    """个人信息字段栏：含字段类别词。"""
-    return any(word in cell for word in PII_WORDS)
+    """个人信息字段栏：除豁免行外必须含真实敏感字段，只写标识不合格。"""
+    if id_value in wecom_paths.PII_EXEMPT:
+        return "无" in cell or any(word in cell for word in PII_WORDS)
+    if id_value in wecom_paths.PII_REQUIRED and not all(word in cell for word in wecom_paths.PII_REQUIRED[id_value]):
+        return False
+    return any(word in cell for word in wecom_paths.PII_SENSITIVE)
 
 
 def hook_ok(id_value, cell):
@@ -186,6 +190,7 @@ def main(argv=None):
     category_count = {}
     name_bad = 0
     ar_bad = 0
+    pii_thin = 0
     for id_value, cells in rows:
         if id_value in seen:
             dup += 1
@@ -212,6 +217,12 @@ def main(argv=None):
         if id_value == "AR" and not all(anchor in cells[PII_COL] for anchor in AR_PII_ANCHORS):
             ar_bad += 1
             sys.stderr.write("[verify_offline] AR 字段未按员工/外部/内容拆类: " + cells[PII_COL] + "\n")
+        if id_value not in wecom_paths.PII_EXEMPT and not any(word in cells[PII_COL] for word in wecom_paths.PII_SENSITIVE):
+            pii_thin += 1
+            sys.stderr.write("[verify_offline] 个人信息字段只有标识: " + id_value + "\n")
+        if id_value in wecom_paths.PII_REQUIRED and not all(word in cells[PII_COL] for word in wecom_paths.PII_REQUIRED[id_value]):
+            pii_thin += 1
+            sys.stderr.write("[verify_offline] 个人信息字段缺必含敏感字段: " + id_value + "\n")
         if cells[PII_COL] == cells[HOOK_COL] or "对接点" in cells[PII_COL] or "个人信息字段" in cells[HOOK_COL]:
             merged += 1
             sys.stderr.write("[verify_offline] 个人信息字段与对接点合并: " + id_value + "\n")
@@ -264,6 +275,7 @@ def main(argv=None):
         and cfg_no_ip == 0
         and name_bad == 0
         and ar_bad == 0
+        and pii_thin == 0
         and merged == 0
         and len(links) == EXPECTED_ROWS
         and link_missing == 0
@@ -279,7 +291,7 @@ def main(argv=None):
     summary = (
         "rows={0} cols={1} missing={2} col_bad={3} path_mix={4} dup={5} cfg_ip={6} name_bad={7} "
         "link_rows={8} link_missing={9} link_bad={10} link_dup={11} link_date_bad={12} link_doc_mismatch={13} "
-        "link_cover={14}/{15} perm_enum={16} ar_bad={17} merged={18} result={19}"
+        "link_cover={14}/{15} perm_enum={16} ar_bad={17} pii_thin={18} merged={19} result={20}"
     ).format(
         len(rows),
         EXPECTED_COLS,
@@ -299,6 +311,7 @@ def main(argv=None):
         len(matrix_ids),
         len(wecom_paths.PERM_ENUM),
         ar_bad,
+        pii_thin,
         merged,
         "PASS" if passed else "FAIL",
     )
@@ -318,6 +331,7 @@ def main(argv=None):
         "配置栏缺企业可信IP: " + str(cfg_no_ip),
         "能力名缺全名: " + str(name_bad),
         "AR 字段未按身份拆类: " + str(ar_bad),
+        "个人信息字段只有标识: " + str(pii_thin),
         "个人信息字段与对接点合并: " + str(merged),
         "链接表行数: " + str(len(links)),
         "链接表缺链接: " + str(link_missing),
