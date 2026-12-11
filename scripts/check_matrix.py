@@ -44,6 +44,7 @@ MIN_ROWS = 21
 CATEGORY_BY_PREFIX = {"AUTH": "AUTH", "CT": "CT", "EC": "EC", "MSG": "MSG+CB", "TB": "MSG+CB", "CB": "MSG+CB", "GRP": "GRP", "AR": "AR"}
 MIN_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 6, "MSG+CB": 8, "GRP": 2, "AR": 1}
 AR_PII_ANCHORS = ("员工：", "外部：", "内容：", "敏感词", "员工个人知情同意")
+AR_SDK_ANCHORS = ("GetChatData", "DecryptData", "SDK")
 
 
 def split_row(line):
@@ -109,6 +110,7 @@ def validate(rows, links, today):
     pii_thin = 0
     grp_bad = 0
     ec_group_bad = 0
+    ar_sdk_bad = 0
 
     for line_no, cells in rows:
         item = row_id(cells[0])
@@ -129,6 +131,9 @@ def validate(rows, links, today):
         if item == "AR" and len(cells) > 5 and not all(anchor in cells[5] for anchor in AR_PII_ANCHORS):
             problems.append("AR 个人信息字段须按员工/外部/内容拆类并含员工个人知情同意")
             ar_bad += 1
+        if item == "AR" and len(cells) > 1 and not all(anchor in cells[1] for anchor in AR_SDK_ANCHORS):
+            problems.append("AR 接口路径须写 SDK GetChatData/DecryptData 机制")
+            ar_sdk_bad += 1
         if item not in wecom_paths.PII_EXEMPT and len(cells) > 5 and not any(word in cells[5] for word in wecom_paths.PII_SENSITIVE):
             problems.append("个人信息字段只有标识，缺真实敏感字段")
             pii_thin += 1
@@ -224,6 +229,7 @@ def validate(rows, links, today):
         or bool(coverage)
         or grp_bad > 0
         or ec_group_bad > 0
+        or ar_sdk_bad > 0
     )
     stats = {
         "rows": len(matrix_ids),
@@ -244,6 +250,7 @@ def validate(rows, links, today):
         "coverage": coverage,
         "grp_bad": grp_bad,
         "ec_group_bad": ec_group_bad,
+        "ar_sdk_bad": ar_sdk_bad,
         "failed": failed,
     }
     return findings, stats
@@ -280,6 +287,7 @@ def render(path, findings, stats, today):
     lines.append("类别数: " + str(len(MIN_BY_CATEGORY)))
     lines.append("GRP 异常: " + str(stats["grp_bad"]))
     lines.append("EC 群接口残留: " + str(stats["ec_group_bad"]))
+    lines.append("AR 缺 SDK 机制: " + str(stats["ar_sdk_bad"]))
     if stats["coverage"]:
         lines.append("覆盖不足: " + " ".join(stats["coverage"]))
     lines.append("结果: " + ("PASS" if not stats["failed"] else "FAIL"))
@@ -326,14 +334,15 @@ def main(argv=None):
         body.append("CATEGORIES=6")
         body.append("GRP=" + str(stats["counts"].get("GRP", 0)))
         body.append("EC_GROUP=" + str(stats["ec_group_bad"]))
+        body.append("AR_SDK=" + str(stats["ar_sdk_bad"]))
         body.append("LINK_ROWS=" + str(stats["link_rows"]))
         body.append("RESULT=" + ("PASS" if not stats["failed"] else "FAIL"))
         stats_path.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
 
-    summary = "[check_matrix] rows={0} cols={1} data_cols=6 bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} merged={11} ar_bad={12} pii_thin={13} cat6=6 grp={14} ec_group={15} result={16}".format(
+    summary = "[check_matrix] rows={0} cols={1} data_cols=6 bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} merged={11} ar_bad={12} pii_thin={13} cat6=6 grp={14} ec_group={15} ar_sdk={16} result={17}".format(
         stats["rows"], stats["cols"], stats["bad_cols"], stats["missing"], stats["path_mix"], stats["path_mismatch"],
         stats["link_rows"], stats["link_missing"], stats["link_extra"], stats["bad_date"], stats["dup"], stats["merged"], stats["ar_bad"], stats["pii_thin"],
-        stats["counts"].get("GRP", 0), stats["ec_group_bad"],
+        stats["counts"].get("GRP", 0), stats["ec_group_bad"], stats["ar_sdk_bad"],
         "PASS" if not stats["failed"] else "FAIL",
     )
     sys.stdout.write(summary + "\n")
