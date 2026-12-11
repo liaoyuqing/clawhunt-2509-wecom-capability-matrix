@@ -128,7 +128,7 @@ python scripts/check_constant_path.py
 交付正文不内嵌可执行 python，复现段只列命令与真实 stdout；源码与参数见 `scripts/`。
 
 - 块 A：`python scripts/verify_offline.py`、`python scripts/check_matrix.py`、`python scripts/check_body_repro.py ../../../solutions/AsterCode/2509-v1.md`，分别输出六列/链接表、6 数据列/类别、正文结构检查。
-- 块 B：用 text 围栏列 `preview_nonce(...)`、`INSERT ... ON CONFLICT`、`PREVIEW_SECRET` 参数、TTL 30 分钟与 iat 偏差 ≤60s，不是可执行代码。
+- 块 B：用 text 围栏列 `preview_nonce(nonce, expires_at, created_at)` DDL、`INSERT ... ON CONFLICT`、TTL 30 分钟与 iat 偏差 ≤60s；密钥只说明由部署注入，不写占位串。
 - `check_body_repro.py` 在正文无 python 块时输出 `blocks=0 py_compile=0 run=0 result=PASS text_only=1`；仓库脚本仍覆盖六类计数、逐列格式、doc id 映射、fixture 与报告落盘。
 
 ## 如何扩展清单

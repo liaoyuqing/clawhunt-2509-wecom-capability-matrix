@@ -14,16 +14,16 @@ def key_for(kid):
 ## nonce 一次性消费
 
 ```sql
-CREATE TABLE preview_nonce(nonce TEXT PRIMARY KEY, expires_at INTEGER NOT NULL);
+CREATE TABLE preview_nonce(nonce TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP);
 ```
 
 ```python
 def take_nonce(db, n, exp, now):
     db.execute("DELETE FROM preview_nonce WHERE expires_at < ?", (now,))
-    return db.execute("INSERT INTO preview_nonce VALUES(?,?) ON CONFLICT(nonce) DO NOTHING", (n, exp)).rowcount == 1
+    return db.execute("INSERT INTO preview_nonce(nonce, expires_at) VALUES(?,?) ON CONFLICT(nonce) DO NOTHING", (n, exp)).rowcount == 1
 ```
 
-`ON CONFLICT DO NOTHING` 由数据库原子去重：影响 1 行即首次消费，影响 0 行即已消费，直接返回 401 `replayed`。TTL 清理在同一事务前执行，过期行可被重新使用。
+`created_at` 默认当前时间，仅用于过期清理审计，不存 token 原文。`ON CONFLICT DO NOTHING` 由数据库原子去重：影响 1 行即首次消费，影响 0 行即已消费，直接返回 401 `replayed`。TTL 30 分钟清理在同一事务前执行，过期行可被重新使用。
 
 ## 校验顺序与失败返回
 
