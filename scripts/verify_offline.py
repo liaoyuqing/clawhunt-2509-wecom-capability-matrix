@@ -19,6 +19,7 @@
 
 import argparse
 import datetime as dt
+import json
 import re
 import sys
 from pathlib import Path
@@ -159,6 +160,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="离线校验 7 列（编号 + 6 个数据列）能力清单与独立链接表，不联网")
     parser.add_argument("--root", default=".", help="仓库根目录")
     parser.add_argument("--matrix", default="docs/capability-matrix.md", help="主表路径")
+    parser.add_argument("--matrix-json", default="docs/matrix.json", help="机器可读矩阵路径")
     parser.add_argument("--out", default="docs/checks/offline-verify.txt", help="报告输出路径")
     args = parser.parse_args(argv)
 
@@ -191,6 +193,21 @@ def main(argv=None):
         rows.append((id_value, cells))
         if len(cells) != EXPECTED_COLS:
             bad_cols += 1
+
+    json_bad = 0
+    json_path = root / args.matrix_json
+    try:
+        json_rows = json.loads(json_path.read_text(encoding="utf-8"))["rows"]
+    except Exception as exc:
+        sys.stderr.write("[verify_offline] matrix.json 读取失败: " + str(exc) + "\n")
+        json_rows = []
+        json_bad += 1
+    if len(json_rows) != len(rows):
+        json_bad += 1
+    for (id_value, cells), jrow in zip(rows, json_rows):
+        if list(cells) != list(jrow):
+            json_bad += 1
+            sys.stderr.write("[verify_offline] matrix.json 与 md 不同源: " + str(id_value) + "\n")
 
     missing = 0
     col_bad = {name: 0 for _index, name, _fn in COL_RULES}
@@ -316,12 +333,13 @@ def main(argv=None):
         and grp_ok
         and ec_group_ok
         and ar_sdk_bad == 0
+        and json_bad == 0
     )
 
     summary = (
         "rows={0} cols={1} missing={2} col_bad={3} path_mix={4} dup={5} cfg_ip={6} name_bad={7} "
         "link_rows={8} link_missing={9} link_bad={10} link_dup={11} link_date_bad={12} link_doc_mismatch={13} "
-        "link_cover={14}/{15} perm_enum={16} ar_bad={17} pii_thin={18} merged={19} cat6={20} grp={21} ec_group={22} ar_sdk={23} result={24}"
+        "link_cover={14}/{15} perm_enum={16} ar_bad={17} pii_thin={18} merged={19} cat6={20} grp={21} ec_group={22} ar_sdk={23} json_bad={24} result={25}"
     ).format(
         len(rows),
         EXPECTED_COLS,
@@ -347,6 +365,7 @@ def main(argv=None):
         category_count.get("GRP", 0),
         ec_group_bad,
         ar_sdk_bad,
+        json_bad,
         "PASS" if passed else "FAIL",
     )
 
@@ -366,6 +385,7 @@ def main(argv=None):
         "能力名缺全名: " + str(name_bad),
         "AR 字段未按身份拆类: " + str(ar_bad),
         "AR 缺 SDK 机制: " + str(ar_sdk_bad),
+        "matrix.json 与 md 不同源: " + str(json_bad),
         "个人信息字段只有标识: " + str(pii_thin),
         "个人信息字段与对接点合并: " + str(merged),
         "链接表行数: " + str(len(links)),

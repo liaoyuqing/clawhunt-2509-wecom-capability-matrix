@@ -22,7 +22,7 @@ from pathlib import Path
 
 URL_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/[0-9]+")
 BROAD_URL_RE = re.compile(r"https?://developer\.work\.weixin\.qq\.com[^\s\)\]<>，、；。]*")
-STRICT_URL_RE = re.compile(r"^https://developer\.work\.weixin\.qq\.com/document/path/[0-9]+$")
+STRICT_URL_RE = re.compile(r"^https://developer\.work\.weixin\.qq\.com/document/path/[0-9]+(?:#[^\s]*)?$")
 TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 USER_AGENT = "ClawHunt-Delivery-Link-Check/1.0"
 TIMEOUT = 30

@@ -90,9 +90,9 @@ AR 不是普通 HTTP 能力：官方只提供会话内容存档 SDK，`GetChatDa
 | EC-01 | https://developer.work.weixin.qq.com/document/path/92113 | 2026-12-11 |
 | EC-02 | https://developer.work.weixin.qq.com/document/path/92114 | 2026-12-11 |
 | EC-03 | https://developer.work.weixin.qq.com/document/path/92117 | 2026-12-11 |
-| EC-04 | https://developer.work.weixin.qq.com/document/path/92117 | 2026-12-11 |
-| EC-05 | https://developer.work.weixin.qq.com/document/path/92117 | 2026-12-11 |
-| EC-06 | https://developer.work.weixin.qq.com/document/path/92117 | 2026-12-11 |
+| EC-04 | https://developer.work.weixin.qq.com/document/path/92117#添加企业标签 | 2026-12-11 |
+| EC-05 | https://developer.work.weixin.qq.com/document/path/92117#编辑企业标签 | 2026-12-11 |
+| EC-06 | https://developer.work.weixin.qq.com/document/path/92117#删除企业标签 | 2026-12-11 |
 | EC-07 | https://developer.work.weixin.qq.com/document/path/92118 | 2026-12-11 |
 | MSG-01 | https://developer.work.weixin.qq.com/document/path/90236 | 2026-12-11 |
 | MSG-02 | https://developer.work.weixin.qq.com/document/path/101032 | 2026-12-11 |

@@ -1,7 +1,7 @@
 官方文档链接离线格式检查（不联网）
 扫描文件: README.md docs/capability-matrix.md docs/phase2-scope.md docs/preview-auth.md docs/session-archive.md docs/stub-contract.md
 链接出现次数: 28
-去重后: 24
+去重后: 27
 
 [ok] https://developer.work.weixin.qq.com/document/path/91039
 [ok] https://developer.work.weixin.qq.com/document/path/90208
@@ -10,6 +10,9 @@
 [ok] https://developer.work.weixin.qq.com/document/path/92113
 [ok] https://developer.work.weixin.qq.com/document/path/92114
 [ok] https://developer.work.weixin.qq.com/document/path/92117
+[ok] https://developer.work.weixin.qq.com/document/path/92117#添加企业标签
+[ok] https://developer.work.weixin.qq.com/document/path/92117#编辑企业标签
+[ok] https://developer.work.weixin.qq.com/document/path/92117#删除企业标签
 [ok] https://developer.work.weixin.qq.com/document/path/92118
 [ok] https://developer.work.weixin.qq.com/document/path/90236
 [ok] https://developer.work.weixin.qq.com/document/path/101032
@@ -28,4 +31,4 @@
 [ok] https://developer.work.weixin.qq.com/document/path/92005
 [ok] https://developer.work.weixin.qq.com/document/path/91552
 
-合计: links=24 unique=24 bad_format=0 offline=1 result=PASS
+合计: links=27 unique=27 bad_format=0 offline=1 result=PASS
