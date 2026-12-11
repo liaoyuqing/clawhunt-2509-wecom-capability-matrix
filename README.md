@@ -125,7 +125,7 @@ python scripts/check_constant_path.py
 
 ## 不克隆仓库的自包含片段
 
-交付正文内嵌两段可直接复制的校验脚本，均只用 Python 标准库，便于粘贴到任意环境：
+交付正文内嵌两段可直接复制的校验脚本，均只用 Python 标准库，便于粘贴到任意环境；DATA 为 21 个单引号字符串组成的列表，代码块内禁用三引号：
 
 - verify_2509.py：离线核对 21 行 × 7 段（能力名 + 6 个数据列 + 文档号）与独立链接表，`python verify_2509.py` 直接运行，输出 `rows=21 fields=[6] cols=7 link_rows=21 link_bad=0 link_cover=21/21 result=PASS`；行数不是 21、数据列不是 6 或链接表有缺行、缺日期即 exit 1。
 - check_links_head.py：联网对 README 与 docs 下的 23 条官方文档链接发 HEAD，`python check_links_head.py .` 输出 `links=23 ok=23 result=PASS`；逐条状态与抓取时间以 docs/checks/check-links.txt 为准。

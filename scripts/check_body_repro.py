@@ -15,6 +15,8 @@ def main():
     for i, src in enumerate(blocks):
         if re.search(r'&(?:#x?[0-9a-fA-F]+|[a-zA-Z]+);', src):
             print('block=%d entity=1 result=FAIL' % i); return 1
+        if "'''" in src or '"""' in src:
+            print('block=%d triple_quote=1 result=FAIL' % i); return 1
         fn = os.path.join(tmp, 'block%d.py' % i)
         io.open(fn, 'w', encoding='utf-8', newline='\n').write(src)
         try:
