@@ -3,7 +3,8 @@
 """离线校验企业微信能力清单，不联网、不依赖第三方库。
 
 断言：主表 22 行、每行 10 列、6 个必填栏非空、编号前缀合法且唯一、
-链接均为 developer.work.weixin.qq.com 的 https 文档地址、日期为合法 YYYY-MM-DD。
+链接均为 developer.work.weixin.qq.com 的 https 文档地址、日期为合法 YYYY-MM-DD，
+且「官方文档」与「查阅日期」两栏对全部 22 行均非空（缺一即失败并打印编号）。
 退出码：0 通过；1 校验失败；2 文件或参数错误。
 """
 
@@ -28,6 +29,8 @@ REQUIRED_COLS = [
     (6, "个人信息字段"),
     (7, "一期对接点"),
 ]
+DOC_COL = 8
+DATE_COL = 9
 CATEGORIES = ("AUTH", "CT", "EC", "MSG", "TB", "CB", "AR")
 
 
@@ -72,9 +75,13 @@ def main(argv=None):
             bad_cols += 1
 
     missing = 0
+    no_doc = 0
+    no_date = 0
     bad_link = 0
     bad_date = 0
     dup = 0
+    no_doc_ids = []
+    no_date_ids = []
     seen = set()
     category_count = {}
     for cells in rows:
@@ -89,16 +96,29 @@ def main(argv=None):
         for index, _name in REQUIRED_COLS:
             if len(cells[index]) < MIN_CELL_CHARS:
                 missing += 1
-        if not URL_RE.match(cells[8]):
+        if not cells[DOC_COL]:
+            no_doc += 1
+            no_doc_ids.append(row_id)
+        if not cells[DATE_COL]:
+            no_date += 1
+            no_date_ids.append(row_id)
+        if not URL_RE.match(cells[DOC_COL]):
             bad_link += 1
-        if not parse_date(cells[9]):
+        if not parse_date(cells[DATE_COL]):
             bad_date += 1
+
+    for row_id in no_doc_ids:
+        sys.stderr.write("[verify_offline] 缺官方文档: " + row_id + "\n")
+    for row_id in no_date_ids:
+        sys.stderr.write("[verify_offline] 缺查阅日期: " + row_id + "\n")
 
     categories_ok = set(category_count) == set(CATEGORIES)
     passed = (
         len(rows) == EXPECTED_ROWS
         and bad_cols == 0
         and missing == 0
+        and no_doc == 0
+        and no_date == 0
         and dup == 0
         and bad_link == 0
         and bad_date == 0
@@ -106,8 +126,18 @@ def main(argv=None):
     )
 
     summary = (
-        "rows={0} cols={1} missing={2} dup={3} bad_link={4} bad_date={5} result={6}"
-    ).format(len(rows), EXPECTED_COLS, missing, dup, bad_link, bad_date, "PASS" if passed else "FAIL")
+        "rows={0} cols={1} missing={2} no_doc={3} no_date={4} dup={5} bad_link={6} bad_date={7} result={8}"
+    ).format(
+        len(rows),
+        EXPECTED_COLS,
+        missing,
+        no_doc,
+        no_date,
+        dup,
+        bad_link,
+        bad_date,
+        "PASS" if passed else "FAIL",
+    )
 
     lines = [
         "离线校验（不联网，纯标准库）",
@@ -115,6 +145,8 @@ def main(argv=None):
         "行数: " + str(len(rows)),
         "列数异常: " + str(bad_cols),
         "缺失栏: " + str(missing),
+        "缺官方文档: " + str(no_doc),
+        "缺查阅日期: " + str(no_date),
         "重复编号: " + str(dup),
         "坏链接: " + str(bad_link),
         "日期异常: " + str(bad_date),
