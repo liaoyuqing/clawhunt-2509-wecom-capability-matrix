@@ -10,6 +10,7 @@
 - 适用对象：自建应用为主，代开发与第三方应用差异在权限栏单独标注
 - 数据声明：本文不含任何真实客户或成员数据，涉及的 ID 与名称为虚构样例
 - 链接审计：接口编号与官方文档 path id 的对应由 scripts/wecom_paths.py 固化并逐行校验，21 行实测页面标题见 docs/checks/link-audit.txt
+- 列校验：scripts/verify_offline.py 对 AC1 的 6 栏逐列断言非空与格式，输出 col_path/col_perm/col_freq/col_cfg/col_pii/col_hook 六行；交付正文的片段 A 输出同名六行
 
 ## 阅读说明
 

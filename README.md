@@ -15,7 +15,7 @@
 | scripts/check_matrix.py | 清单完整性校验：6 栏齐全、链接存在、日期合法、编号唯一，并按 scripts/wecom_paths.py 的映射校验「文档 id ↔ 接口语义」是否错配（错配即 exit 1） |
 | scripts/wecom_paths.py | 接口编号 → 接口语义 → 官方文档 path id → 页内端点特征串 的静态映射表，是链接审计的单一事实源 |
 | scripts/check_links.py | 官方文档链接检查：默认联网记录 HTTP 状态码、页面标题与抓取时间（docs/checks/links.txt、docs/checks/check-links.txt），加 --offline 只做格式与去重校验 |
-| scripts/verify_offline.py | 纯离线一致性校验（不联网）：21 行、8 列、6 栏、编号唯一，且每行官方文档栏同时含官方文档链接与查阅日期、文档号为 5–6 位数字，接口路径栏不混排链接与日期 |
+| scripts/verify_offline.py | 纯离线一致性校验（不联网）：21 行、8 列、编号唯一；6 栏逐列断言非空与格式（col_path/col_perm/col_freq/col_cfg/col_pii/col_hook 六行 ok/bad 统计，任一 bad>0 即 exit 1），且每行官方文档栏同时含官方文档链接与查阅日期、文档号为 5–6 位数字，接口路径栏不混排链接与日期 |
 | scripts/check_fixtures.py | 接口桩样例校验：JSON 合法性、必需字段、个人信息模式扫描 |
 | docs/checks/ | 校验证据：清单校验报告、行数统计、链接状态、离线校验报告、样例校验报告、文档链接审计（link-audit.txt） |
 
@@ -99,7 +99,7 @@ python scripts/check_fixtures.py --dir stubs/fixtures --out docs/checks/fixtures
 ## 本次校验结果
 
 - 清单：21 行，6 栏缺失 0，缺链接 0，日期异常 0，重复编号 0，结果 PASS（docs/checks/matrix-check.txt、docs/checks/row-count.txt）
-- 离线一致性：21 行、8 列、6 栏缺失 0、文档栏缺链接 0、文档栏缺日期 0、路径栏混排 0、重复编号 0、坏链接 0、日期异常 0、文档号异常 0，结果 PASS（docs/checks/offline-verify.txt）
+- 离线一致性：21 行、8 列、6 栏缺失 0、6 栏逐列格式不合格 0（col_path/col_perm/col_freq/col_cfg/col_pii/col_hook 均 ok=21 bad=0）、文档栏缺链接 0、文档栏缺日期 0、路径栏混排 0、重复编号 0、坏链接 0、日期异常 0、文档号异常 0，结果 PASS（docs/checks/offline-verify.txt）
 - 链接格式离线：23 条去重链接格式全部合法，结果 PASS（docs/checks/links-offline.txt）
 - 链接：23 条官方文档链接全部返回 200，结果 PASS（docs/checks/links.txt；逐条状态与抓取时间见 docs/checks/check-links.txt）
 - 接口桩：8 个样例文件全部通过 JSON 与个人信息模式检查，结果 PASS（docs/checks/fixtures-check.txt）
@@ -109,10 +109,10 @@ python scripts/check_fixtures.py --dir stubs/fixtures --out docs/checks/fixtures
 
 交付正文内嵌两段可直接复制的校验脚本，均只用 Python 标准库、不含双引号，便于粘贴到任意环境：
 
-- verify_matrix.py：离线核对主表，`python verify_matrix.py` 直接运行输出 `rows=21 unique=21 bad_doc=0 bad_date=0 cat_ok=1 result=PASS`。
+- verify_matrix.py：离线核对主表的 6 栏，`python verify_matrix.py` 直接运行，逐列输出 `col_path ok=21 bad=0` 至 `col_hook ok=21 bad=0` 六行，再输出 `rows=21 unique=21 col=8 col_bad=0 doc_bad=0` 与 `result=PASS`；不足 6 栏即 exit 1。
 - check_links_head.py：联网对 README 与 docs 下的 23 条官方文档链接发 HEAD，`python check_links_head.py .` 输出 `links=23 ok=23 result=PASS`；逐条状态与抓取时间以 docs/checks/check-links.txt 为准。
 
-离线环境只跑第一段；仓库版四个脚本额外覆盖分类计数、fixture 与报告落盘。
+离线环境只跑第一段；仓库版五个脚本额外覆盖分类计数、文档 id 映射、fixture 与报告落盘。第一段与仓库版 verify_offline.py 输出同名 col_* 行，便于对照。
 
 ## 如何扩展清单
 
@@ -121,7 +121,7 @@ python scripts/check_fixtures.py --dir stubs/fixtures --out docs/checks/fixtures
 3. 接口路径必须是官方文档中真实存在的 cgi 路径或客户端 JS-SDK 方法；没有服务端 cgi 的项写成「企业微信侧端点 + 本系统服务端对接点」两段式，并注明哪一侧是 HTTP 端点。
 4. 第 8 列填写「官方文档链接 （查阅 YYYY-MM-DD）」，接口路径栏不得混排链接与日期；链接指向 developer.work.weixin.qq.com/document/path/ 下的具体文档 ID，日期不能晚于运行当天。新增或修改行时先核对 scripts/wecom_paths.py 中该编号的映射，check_matrix.py 会比对「文档 id ↔ 接口语义 ↔ 页内端点特征」，不符即 exit 1。
 5. 6 个必填栏每栏不少于 4 个字符，需要写明具体限制而不是「按官方要求」这类空话。
-6. 修改后重新运行四个脚本，并把新的输出提交到 docs/checks。
+6. 修改后重新运行五个脚本，并把新的输出提交到 docs/checks。
 
 新增接口桩时，在 stubs/fixtures 下按现有命名新增 JSON 文件，顶层包含 errcode 或 Event 字段，不使用真实手机号、邮箱、身份证号，然后在 docs/stub-contract.md 的映射表补一行。
 
