@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """离线校验企业微信能力清单，不联网、不依赖第三方库。
 
-断言：主表 26 行、每行 8 列（编号 + 6 个必填栏 + 官方文档与查阅日期栏）、6 栏非空、编号前缀合法且唯一、
+断言：主表 21 行、每行 8 列（编号 + 6 个必填栏 + 官方文档与查阅日期栏）、6 栏非空、编号前缀合法且唯一、
 每行第 8 列同时含企业微信官方文档链接与查阅日期（YYYY-MM-DD），接口路径栏不再混排文档与日期，
 链接域名限定 developer.work.weixin.qq.com，日期合法，文档号为 5-6 位数字。
 退出码：0 通过；1 校验失败；2 文件或参数错误。
@@ -14,11 +14,11 @@ import re
 import sys
 from pathlib import Path
 
-ID_RE = re.compile(r"^(AUTH|CT|EC|MSG|TB|CB|AR)-[0-9]{2}$")
+ID_RE = re.compile(r"^((AUTH|CT|EC|MSG|TB|CB)-[0-9]{2}|AR)$")
 DOC_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0-9]+)")
 DOC_ID_RE = re.compile(r"^[0-9]{5,6}$")
 DATE_RE = re.compile(r"查阅 ([0-9]{4})-([0-9]{2})-([0-9]{2})")
-EXPECTED_ROWS = 26
+EXPECTED_ROWS = 21
 EXPECTED_COLS = 8
 MIN_CELL_CHARS = 4
 PATH_COL = 1

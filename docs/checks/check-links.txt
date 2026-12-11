@@ -1,27 +1,27 @@
 官方文档链接逐条可达性（抓取时间取 UTC，状态为 HTTP 状态码）
 
-[200] https://developer.work.weixin.qq.com/document/path/91039 2026-12-11T10:02:00Z
-[200] https://developer.work.weixin.qq.com/document/path/90208 2026-12-11T10:02:01Z
-[200] https://developer.work.weixin.qq.com/document/path/90201 2026-12-11T10:02:01Z
-[200] https://developer.work.weixin.qq.com/document/path/90196 2026-12-11T10:02:02Z
-[200] https://developer.work.weixin.qq.com/document/path/92113 2026-12-11T10:02:03Z
-[200] https://developer.work.weixin.qq.com/document/path/92114 2026-12-11T10:02:03Z
-[200] https://developer.work.weixin.qq.com/document/path/92117 2026-12-11T10:02:04Z
-[200] https://developer.work.weixin.qq.com/document/path/92120 2026-12-11T10:02:05Z
-[200] https://developer.work.weixin.qq.com/document/path/92122 2026-12-11T10:02:06Z
-[200] https://developer.work.weixin.qq.com/document/path/90236 2026-12-11T10:02:06Z
-[200] https://developer.work.weixin.qq.com/document/path/101032 2026-12-11T10:02:07Z
-[200] https://developer.work.weixin.qq.com/document/path/94888 2026-12-11T10:02:08Z
-[200] https://developer.work.weixin.qq.com/document/path/91789 2026-12-11T10:02:09Z
-[200] https://developer.work.weixin.qq.com/document/path/100746 2026-12-11T10:02:09Z
-[200] https://developer.work.weixin.qq.com/document/path/90930 2026-12-11T10:02:10Z
-[200] https://developer.work.weixin.qq.com/document/path/90970 2026-12-11T10:02:11Z
-[200] https://developer.work.weixin.qq.com/document/path/92130 2026-12-11T10:02:12Z
-[200] https://developer.work.weixin.qq.com/document/path/91361 2026-12-11T10:02:12Z
-[200] https://developer.work.weixin.qq.com/document/path/91774 2026-12-11T10:02:13Z
-[200] https://developer.work.weixin.qq.com/document/path/91614 2026-12-11T10:02:14Z
-[200] https://developer.work.weixin.qq.com/document/path/91782 2026-12-11T10:02:15Z
-[200] https://developer.work.weixin.qq.com/document/path/92005 2026-12-11T10:02:15Z
-[200] https://developer.work.weixin.qq.com/document/path/91552 2026-12-11T10:02:16Z
+[200] https://developer.work.weixin.qq.com/document/path/91039 2026-12-11T11:17:02Z
+[200] https://developer.work.weixin.qq.com/document/path/90208 2026-12-11T11:17:03Z
+[200] https://developer.work.weixin.qq.com/document/path/90201 2026-12-11T11:17:04Z
+[200] https://developer.work.weixin.qq.com/document/path/90196 2026-12-11T11:17:04Z
+[200] https://developer.work.weixin.qq.com/document/path/92113 2026-12-11T11:17:05Z
+[200] https://developer.work.weixin.qq.com/document/path/92114 2026-12-11T11:17:06Z
+[200] https://developer.work.weixin.qq.com/document/path/92117 2026-12-11T11:17:06Z
+[200] https://developer.work.weixin.qq.com/document/path/92120 2026-12-11T11:17:07Z
+[200] https://developer.work.weixin.qq.com/document/path/92122 2026-12-11T11:17:08Z
+[200] https://developer.work.weixin.qq.com/document/path/90236 2026-12-11T11:17:09Z
+[200] https://developer.work.weixin.qq.com/document/path/101032 2026-12-11T11:17:09Z
+[200] https://developer.work.weixin.qq.com/document/path/94888 2026-12-11T11:17:10Z
+[200] https://developer.work.weixin.qq.com/document/path/91789 2026-12-11T11:17:11Z
+[200] https://developer.work.weixin.qq.com/document/path/100746 2026-12-11T11:17:12Z
+[200] https://developer.work.weixin.qq.com/document/path/90930 2026-12-11T11:17:13Z
+[200] https://developer.work.weixin.qq.com/document/path/90970 2026-12-11T11:17:13Z
+[200] https://developer.work.weixin.qq.com/document/path/92130 2026-12-11T11:17:14Z
+[200] https://developer.work.weixin.qq.com/document/path/91774 2026-12-11T11:17:15Z
+[200] https://developer.work.weixin.qq.com/document/path/91361 2026-12-11T11:17:16Z
+[200] https://developer.work.weixin.qq.com/document/path/91614 2026-12-11T11:17:17Z
+[200] https://developer.work.weixin.qq.com/document/path/91782 2026-12-11T11:17:17Z
+[200] https://developer.work.weixin.qq.com/document/path/92005 2026-12-11T11:17:18Z
+[200] https://developer.work.weixin.qq.com/document/path/91552 2026-12-11T11:17:19Z
 
 合计: links=23 status_200=23 result=PASS

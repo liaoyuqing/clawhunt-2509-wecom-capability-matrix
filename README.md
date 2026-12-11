@@ -8,13 +8,13 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| docs/capability-matrix.md | 能力主表，7 张分类表共 26 个能力项，每项 8 列（编号 + 6 个必填栏 + 官方文档与查阅日期栏） |
+| docs/capability-matrix.md | 能力主表，7 张分类表共 21 个能力项（20 项能力 + 1 个会话存档专项），每项 8 列（编号 + 6 个必填栏 + 官方文档与查阅日期栏） |
 | docs/session-archive.md | 会话内容存档专项说明：开通前提、员工告知与同意、合规风险、纳入判定 |
 | docs/phase2-scope.md | 二期首批接入范围建议：优先级、理由、不纳入项、相对排期、验收与回滚 |
 | docs/stub-contract.md | 接口桩与联调契约：桩端点映射、响应约定、异常场景 |
 | scripts/check_matrix.py | 清单完整性校验：6 栏齐全、链接存在、日期合法、编号唯一 |
 | scripts/check_links.py | 官方文档链接检查：默认联网记录 HTTP 状态码、页面标题与抓取时间（docs/checks/links.txt、docs/checks/check-links.txt），加 --offline 只做格式与去重校验 |
-| scripts/verify_offline.py | 纯离线一致性校验（不联网）：26 行、8 列、6 栏、编号唯一，且每行官方文档栏同时含官方文档链接与查阅日期、文档号为 5–6 位数字，接口路径栏不混排链接与日期 |
+| scripts/verify_offline.py | 纯离线一致性校验（不联网）：21 行、8 列、6 栏、编号唯一，且每行官方文档栏同时含官方文档链接与查阅日期、文档号为 5–6 位数字，接口路径栏不混排链接与日期 |
 | scripts/check_fixtures.py | 接口桩样例校验：JSON 合法性、必需字段、个人信息模式扫描 |
 | docs/checks/ | 校验证据：清单校验报告、行数统计、链接状态、离线校验报告、样例校验报告 |
 
@@ -95,8 +95,8 @@ python scripts/check_fixtures.py --dir stubs/fixtures --out docs/checks/fixtures
 
 ## 本次校验结果
 
-- 清单：26 行，6 栏缺失 0，缺链接 0，日期异常 0，重复编号 0，结果 PASS（docs/checks/matrix-check.txt、docs/checks/row-count.txt）
-- 离线一致性：26 行、8 列、6 栏缺失 0、文档栏缺链接 0、文档栏缺日期 0、路径栏混排 0、重复编号 0、坏链接 0、日期异常 0、文档号异常 0，结果 PASS（docs/checks/offline-verify.txt）
+- 清单：21 行，6 栏缺失 0，缺链接 0，日期异常 0，重复编号 0，结果 PASS（docs/checks/matrix-check.txt、docs/checks/row-count.txt）
+- 离线一致性：21 行、8 列、6 栏缺失 0、文档栏缺链接 0、文档栏缺日期 0、路径栏混排 0、重复编号 0、坏链接 0、日期异常 0、文档号异常 0，结果 PASS（docs/checks/offline-verify.txt）
 - 链接格式离线：23 条去重链接格式全部合法，结果 PASS（docs/checks/links-offline.txt）
 - 链接：23 条官方文档链接全部返回 200，结果 PASS（docs/checks/links.txt；逐条状态与抓取时间见 docs/checks/check-links.txt）
 - 接口桩：8 个样例文件全部通过 JSON 与个人信息模式检查，结果 PASS（docs/checks/fixtures-check.txt）
@@ -105,7 +105,7 @@ python scripts/check_fixtures.py --dir stubs/fixtures --out docs/checks/fixtures
 
 交付正文内嵌两段可直接复制的校验脚本，均只用 Python 标准库、不含双引号，便于粘贴到任意环境：
 
-- verify_matrix.py：离线核对主表，`python verify_matrix.py` 直接运行输出 `rows=26 unique=26 bad_doc=0 bad_date=0 cat_ok=1 result=PASS`。
+- verify_matrix.py：离线核对主表，`python verify_matrix.py` 直接运行输出 `rows=21 unique=21 bad_doc=0 bad_date=0 cat_ok=1 result=PASS`。
 - check_links_head.py：联网对 README 与 docs 下的 23 条官方文档链接发 HEAD，`python check_links_head.py .` 输出 `links=23 ok=23 result=PASS`；逐条状态与抓取时间以 docs/checks/check-links.txt 为准。
 
 离线环境只跑第一段；仓库版四个脚本额外覆盖分类计数、fixture 与报告落盘。

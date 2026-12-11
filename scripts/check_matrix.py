@@ -17,7 +17,7 @@ import re
 import sys
 from pathlib import Path
 
-ID_RE = re.compile(r"^[A-Z]{2,4}-[0-9]{2}$")
+ID_RE = re.compile(r"^([A-Z]{2,4}-[0-9]{2}|AR)$")
 DOC_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0-9]+)")
 DATE_RE = re.compile(r"查阅 ([0-9]{4})-([0-9]{2})-([0-9]{2})")
 SEP_CELL_RE = re.compile(r"^:?-{3,}:?$")
@@ -33,8 +33,8 @@ COLUMNS = [
 ]
 DOC_COL = 7
 MIN_CELL_CHARS = 4
-MIN_ROWS = 26
-MIN_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 8, "MSG": 3, "TB": 2, "CB": 3, "AR": 6}
+MIN_ROWS = 21
+MIN_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 8, "MSG": 3, "TB": 2, "CB": 3, "AR": 1}
 
 
 def split_row(line):
