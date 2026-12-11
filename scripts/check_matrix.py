@@ -42,6 +42,7 @@ COLUMNS = [
 MIN_CELL_CHARS = 4
 MIN_ROWS = 21
 MIN_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 8, "MSG": 3, "TB": 2, "CB": 3, "AR": 1}
+AR_PII_ANCHORS = ("员工：", "外部：", "内容：", "敏感词")
 
 
 def split_row(line):
@@ -103,6 +104,7 @@ def validate(rows, links, today):
     bad_date = 0
     path_mismatch = 0
     merged = 0
+    ar_bad = 0
 
     for line_no, cells in rows:
         item = row_id(cells[0])
@@ -120,6 +122,9 @@ def validate(rows, links, today):
             if len(cell) < MIN_CELL_CHARS:
                 problems.append("缺少" + name)
                 missing += 1
+        if item == "AR" and len(cells) > 5 and not all(anchor in cells[5] for anchor in AR_PII_ANCHORS):
+            problems.append("AR 个人信息字段须按员工/外部/内容拆类")
+            ar_bad += 1
         if len(cells) == EXPECTED_COLS and (cells[5] == cells[6] or "对接点" in cells[5] or "个人信息字段" in cells[6]):
             problems.append("个人信息字段与对接点不得同列或合并")
             merged += 1
@@ -192,6 +197,7 @@ def validate(rows, links, today):
         or path_mismatch > 0
         or bad_date > 0
         or merged > 0
+        or ar_bad > 0
         or bool(dup)
         or len(matrix_ids) < MIN_ROWS
         or bool(missing_links)
@@ -207,6 +213,7 @@ def validate(rows, links, today):
         "path_mismatch": path_mismatch,
         "bad_date": bad_date,
         "merged": merged,
+        "ar_bad": ar_bad,
         "dup": len(dup),
         "link_rows": len(link_ids),
         "link_missing": len(missing_links),
@@ -242,6 +249,7 @@ def render(path, findings, stats, today):
     lines.append("链接表多余编号: " + str(stats["link_extra"]))
     lines.append("日期异常: " + str(stats["bad_date"]))
     lines.append("字段与对接点合并: " + str(stats["merged"]))
+    lines.append("AR 字段未按身份拆类: " + str(stats["ar_bad"]))
     lines.append("重复编号: " + str(stats["dup"]))
     lines.append("分类统计: " + " ".join(key + "=" + str(stats["counts"].get(key, 0)) for key in MIN_BY_CATEGORY))
     if stats["coverage"]:
@@ -291,9 +299,9 @@ def main(argv=None):
         body.append("RESULT=" + ("PASS" if not stats["failed"] else "FAIL"))
         stats_path.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
 
-    summary = "[check_matrix] rows={0} cols={1} data_cols=6 bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} merged={11} result={12}".format(
+    summary = "[check_matrix] rows={0} cols={1} data_cols=6 bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} merged={11} ar_bad={12} result={13}".format(
         stats["rows"], stats["cols"], stats["bad_cols"], stats["missing"], stats["path_mix"], stats["path_mismatch"],
-        stats["link_rows"], stats["link_missing"], stats["link_extra"], stats["bad_date"], stats["dup"], stats["merged"],
+        stats["link_rows"], stats["link_missing"], stats["link_extra"], stats["bad_date"], stats["dup"], stats["merged"], stats["ar_bad"],
         "PASS" if not stats["failed"] else "FAIL",
     )
     sys.stdout.write(summary + "\n")

@@ -51,6 +51,8 @@ BARE_HOOK_RE = re.compile(r"CRM(?!\s?联系人)|(?<!AI )助手")
 # 管理后台配置栏：除回调类与存档专项外，必须写明企业可信IP
 IP_EXEMPT = ("CB", "AR")
 IP_ANCHOR = "企业可信IP"
+# AR 行个人信息字段必须按身份拆三类（合规关键区分），缺任一类别即失败
+AR_PII_ANCHORS = ("员工：", "外部：", "内容：", "敏感词")
 
 
 def row_id(cell):
@@ -183,6 +185,7 @@ def main(argv=None):
     seen = set()
     category_count = {}
     name_bad = 0
+    ar_bad = 0
     for id_value, cells in rows:
         if id_value in seen:
             dup += 1
@@ -206,6 +209,9 @@ def main(argv=None):
             if not fn(id_value, cells[index]):
                 col_bad[name] += 1
                 sys.stderr.write("[verify_offline] 列 " + name + " 格式不合格: " + id_value + "\n")
+        if id_value == "AR" and not all(anchor in cells[PII_COL] for anchor in AR_PII_ANCHORS):
+            ar_bad += 1
+            sys.stderr.write("[verify_offline] AR 字段未按员工/外部/内容拆类: " + cells[PII_COL] + "\n")
         if cells[PII_COL] == cells[HOOK_COL] or "对接点" in cells[PII_COL] or "个人信息字段" in cells[HOOK_COL]:
             merged += 1
             sys.stderr.write("[verify_offline] 个人信息字段与对接点合并: " + id_value + "\n")
@@ -257,6 +263,7 @@ def main(argv=None):
         and dup == 0
         and cfg_no_ip == 0
         and name_bad == 0
+        and ar_bad == 0
         and merged == 0
         and len(links) == EXPECTED_ROWS
         and link_missing == 0
@@ -272,7 +279,7 @@ def main(argv=None):
     summary = (
         "rows={0} cols={1} missing={2} col_bad={3} path_mix={4} dup={5} cfg_ip={6} name_bad={7} "
         "link_rows={8} link_missing={9} link_bad={10} link_dup={11} link_date_bad={12} link_doc_mismatch={13} "
-        "link_cover={14}/{15} perm_enum={16} merged={17} result={18}"
+        "link_cover={14}/{15} perm_enum={16} ar_bad={17} merged={18} result={19}"
     ).format(
         len(rows),
         EXPECTED_COLS,
@@ -291,6 +298,7 @@ def main(argv=None):
         len(link_ids),
         len(matrix_ids),
         len(wecom_paths.PERM_ENUM),
+        ar_bad,
         merged,
         "PASS" if passed else "FAIL",
     )
@@ -309,6 +317,7 @@ def main(argv=None):
         "重复编号: " + str(dup),
         "配置栏缺企业可信IP: " + str(cfg_no_ip),
         "能力名缺全名: " + str(name_bad),
+        "AR 字段未按身份拆类: " + str(ar_bad),
         "个人信息字段与对接点合并: " + str(merged),
         "链接表行数: " + str(len(links)),
         "链接表缺链接: " + str(link_missing),

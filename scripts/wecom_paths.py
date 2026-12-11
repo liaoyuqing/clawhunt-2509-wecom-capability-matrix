@@ -36,7 +36,7 @@ PATHS = {
     "CB-01": {"name": "回调配置与加解密", "doc": "90930", "token": "msg_signature", "class": "回调事件", "perm": "自建"},
     "CB-02": {"name": "成员变更事件", "doc": "90970", "token": "change_contact", "class": "回调事件", "perm": "通讯录"},
     "CB-03": {"name": "外部联系人变更事件", "doc": "92130", "token": "change_external_contact", "class": "回调事件", "perm": "自建+客户联系"},
-    "AR": {"name": "会话内容存档", "doc": "91774", "token": "GetChatData", "class": "会话存档", "perm": "存档"},
+    "AR": {"name": "会话内容存档", "doc": "91774", "token": "GetChatData(", "class": "会话存档", "perm": "存档"},
 }
 
 PERM_ENUM = ("自建", "通讯录", "客户联系", "自建+客户联系", "存档")
