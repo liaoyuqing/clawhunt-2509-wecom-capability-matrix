@@ -2,9 +2,9 @@
 # -*- coding: utf-8 -*-
 """离线校验企业微信能力清单，不联网、不依赖第三方库。
 
-断言：主表 22 行、每行 10 列、6 个必填栏非空、编号前缀合法且唯一、
+断言：主表 26 行、每行 10 列、6 个必填栏非空、编号前缀合法且唯一、
 链接均为 developer.work.weixin.qq.com 的 https 文档地址、日期为合法 YYYY-MM-DD，
-且「官方文档」与「查阅日期」两栏对全部 22 行均非空（缺一即失败并打印编号）。
+且「官方文档」与「查阅日期」两栏对全部 26 行均非空（缺一即失败并打印编号）。
 退出码：0 通过；1 校验失败；2 文件或参数错误。
 """
 
@@ -18,7 +18,7 @@ ID_RE = re.compile(r"^(AUTH|CT|EC|MSG|TB|CB|AR)-[0-9]{2}$")
 URL_RE = re.compile(r"^https://developer\.work\.weixin\.qq\.com/document/path/[0-9]+$")
 DATE_RE = re.compile(r"^([0-9]{4})-([0-9]{2})-([0-9]{2})$")
 
-EXPECTED_ROWS = 22
+EXPECTED_ROWS = 26
 EXPECTED_COLS = 10
 MIN_CELL_CHARS = 4
 REQUIRED_COLS = [

@@ -18,7 +18,7 @@
 | GET /stub/user/list | CT-02 | stubs/fixtures/user_list.json |
 | GET /stub/externalcontact/list | EC-01 | stubs/fixtures/externalcontact_list.json |
 | GET /stub/externalcontact/get | EC-02 | stubs/fixtures/externalcontact_get.json |
-| POST /stub/groupchat/list | EC-04 | stubs/fixtures/groupchat_list.json |
+| POST /stub/groupchat/list | EC-07 | stubs/fixtures/groupchat_list.json |
 | POST /stub/message/send | MSG-01 | stubs/fixtures/message_send.json |
 | POST /stub/callback | CB-03 | stubs/fixtures/callback_event.json |
 

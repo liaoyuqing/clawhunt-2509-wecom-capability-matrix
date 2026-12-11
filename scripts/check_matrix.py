@@ -31,8 +31,8 @@ COLUMNS = [
     (7, "一期对接点"),
 ]
 MIN_CELL_CHARS = 4
-MIN_ROWS = 22
-MIN_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 5, "MSG": 3, "TB": 2, "CB": 3, "AR": 5}
+MIN_ROWS = 26
+MIN_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 8, "MSG": 3, "TB": 2, "CB": 3, "AR": 6}
 
 
 def split_row(line):
