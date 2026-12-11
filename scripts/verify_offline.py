@@ -12,7 +12,7 @@
    对接点栏含一期模块原文全名且无裸缩写（CRM / 助手）；
 3. AC2 的官方文档链接与抓取日期在独立小表（编号/官方文档链接/抓取日期）：每行都必须有
    https 链接与合法日期，21 行与主表编号一一对应、无重复、链接 doc id 与 wecom_paths 一致；
-4. 编号唯一、分类覆盖 AUTH/CT/EC/MSG/TB/CB/AR、路径栏不混排官方链接。
+4. 编号唯一、六类覆盖 AUTH/CT/EC/MSG+CB/GRP/AR（MSG+CB 含 TB）、GRP 两行存在且 EC 不含群接口、路径栏不混排官方链接。
 
 退出码：0 通过；1 校验失败；2 文件或参数错误。
 """
@@ -26,7 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wecom_paths
 
-ID_RE = re.compile(r"^((AUTH|CT|EC|MSG|TB|CB)-[0-9]{2}|AR)(?:\s+|$)")
+ID_RE = re.compile(r"^((AUTH|CT|EC|MSG|TB|CB|GRP)-[0-9]{2}|AR)(?:\s+|$)")
 DOC_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0-9]+)")
 DOC_ID_RE = re.compile(r"^[0-9]{5,6}$")
 DATE_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
@@ -41,7 +41,18 @@ FREQ_COL = 3
 CFG_COL = 4
 PII_COL = 5
 HOOK_COL = 6
-CATEGORIES = ("AUTH", "CT", "EC", "MSG", "TB", "CB", "AR")
+CATEGORY_BY_PREFIX = {
+    "AUTH": "AUTH",
+    "CT": "CT",
+    "EC": "EC",
+    "MSG": "MSG+CB",
+    "TB": "MSG+CB",
+    "CB": "MSG+CB",
+    "GRP": "GRP",
+    "AR": "AR",
+}
+CATEGORIES = ("AUTH", "CT", "EC", "MSG+CB", "GRP", "AR")
+EXPECTED_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 6, "MSG+CB": 8, "GRP": 2, "AR": 1}
 
 CFG_WORDS = ("配置", "开启", "加入", "设置", "创建", "开通", "范围", "IP", "权限")
 PII_WORDS = ("个人信息", "字段", "userid", "UserID", "external_userid", "ExternalUserID", "会话", "手机", "邮箱", "部门", "标签", "群", "成员", "tag", "entry")
@@ -191,12 +202,21 @@ def main(argv=None):
     name_bad = 0
     ar_bad = 0
     pii_thin = 0
+    grp_bad = 0
+    ec_group_bad = 0
     for id_value, cells in rows:
         if id_value in seen:
             dup += 1
         seen.add(id_value)
-        category = id_value.split("-")[0]
+        prefix = id_value.split("-")[0]
+        category = CATEGORY_BY_PREFIX.get(prefix, prefix)
         category_count[category] = category_count.get(category, 0) + 1
+        if prefix == "EC" and len(cells) > PATH_COL and "groupchat" in cells[PATH_COL]:
+            ec_group_bad += 1
+            sys.stderr.write("[verify_offline] EC 分类含客户群接口: " + id_value + "\n")
+        if prefix == "GRP" and id_value not in ("GRP-01", "GRP-02"):
+            grp_bad += 1
+            sys.stderr.write("[verify_offline] 未知 GRP 编号: " + id_value + "\n")
         if len(cells) != EXPECTED_COLS:
             sys.stderr.write("[verify_offline] 列数不是 6: " + id_value + " 实为 " + str(len(cells)) + "\n")
             continue
@@ -226,7 +246,7 @@ def main(argv=None):
         if cells[PII_COL] == cells[HOOK_COL] or "对接点" in cells[PII_COL] or "个人信息字段" in cells[HOOK_COL]:
             merged += 1
             sys.stderr.write("[verify_offline] 个人信息字段与对接点合并: " + id_value + "\n")
-        if meta and meta.get("class") == "聊天工具栏" and "客户联系" not in cells[PERM_COL]:
+        if id_value in ("TB-01", "TB-02") and "客户联系" not in cells[PERM_COL]:
             col_bad["perm"] += 1
             sys.stderr.write("[verify_offline] 列 perm 格式不合格: " + id_value + "（聊天工具栏须标客户联系）\n")
         if id_value.split("-")[0] not in IP_EXEMPT and IP_ANCHOR not in cells[CFG_COL]:
@@ -264,7 +284,9 @@ def main(argv=None):
     coverage_extra = len(link_ids - matrix_ids)
 
     col_total_bad = sum(col_bad.values())
-    categories_ok = set(category_count) == set(CATEGORIES)
+    categories_ok = category_count == EXPECTED_BY_CATEGORY
+    grp_ok = category_count.get("GRP", 0) == 2 and grp_bad == 0
+    ec_group_ok = ec_group_bad == 0
     passed = (
         len(rows) == EXPECTED_ROWS
         and bad_cols == 0
@@ -286,12 +308,14 @@ def main(argv=None):
         and coverage_missing == 0
         and coverage_extra == 0
         and categories_ok
+        and grp_ok
+        and ec_group_ok
     )
 
     summary = (
         "rows={0} cols={1} missing={2} col_bad={3} path_mix={4} dup={5} cfg_ip={6} name_bad={7} "
         "link_rows={8} link_missing={9} link_bad={10} link_dup={11} link_date_bad={12} link_doc_mismatch={13} "
-        "link_cover={14}/{15} perm_enum={16} ar_bad={17} pii_thin={18} merged={19} result={20}"
+        "link_cover={14}/{15} perm_enum={16} ar_bad={17} pii_thin={18} merged={19} cat6={20} grp={21} ec_group={22} result={23}"
     ).format(
         len(rows),
         EXPECTED_COLS,
@@ -313,6 +337,9 @@ def main(argv=None):
         ar_bad,
         pii_thin,
         merged,
+        len(CATEGORIES),
+        category_count.get("GRP", 0),
+        ec_group_bad,
         "PASS" if passed else "FAIL",
     )
 

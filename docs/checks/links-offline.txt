@@ -10,8 +10,6 @@
 [ok] https://developer.work.weixin.qq.com/document/path/92113
 [ok] https://developer.work.weixin.qq.com/document/path/92114
 [ok] https://developer.work.weixin.qq.com/document/path/92117
-[ok] https://developer.work.weixin.qq.com/document/path/92120
-[ok] https://developer.work.weixin.qq.com/document/path/92122
 [ok] https://developer.work.weixin.qq.com/document/path/90236
 [ok] https://developer.work.weixin.qq.com/document/path/101032
 [ok] https://developer.work.weixin.qq.com/document/path/94888
@@ -20,6 +18,8 @@
 [ok] https://developer.work.weixin.qq.com/document/path/90930
 [ok] https://developer.work.weixin.qq.com/document/path/90970
 [ok] https://developer.work.weixin.qq.com/document/path/92130
+[ok] https://developer.work.weixin.qq.com/document/path/92120
+[ok] https://developer.work.weixin.qq.com/document/path/92122
 [ok] https://developer.work.weixin.qq.com/document/path/91774
 [ok] https://developer.work.weixin.qq.com/document/path/91361
 [ok] https://developer.work.weixin.qq.com/document/path/91614

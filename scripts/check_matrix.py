@@ -9,7 +9,7 @@
    https 链接与合法日期，21 行与主表编号一一对应，无重复、无遗漏、无多余；
 3. 接口路径栏不得混排官方文档链接与日期；
 4. 链接 doc id 与 scripts/wecom_paths.py 的映射一致（文档 id ↔ 接口语义 ↔ 端点特征）；
-5. 查阅日期合法且不晚于运行当天；编号唯一，分类覆盖 AUTH、CT、EC、MSG、TB、CB、AR。
+5. 查阅日期合法且不晚于运行当天；编号唯一，分类覆盖 AUTH、CT、EC、MSG+CB、GRP、AR。
 
 退出码：0 全部通过；1 存在缺失；2 文件或参数错误。
 """
@@ -23,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wecom_paths
 
-ID_RE = re.compile(r"^((AUTH|CT|EC|MSG|TB|CB)-[0-9]{2}|AR)(?:\s+|$)")
+ID_RE = re.compile(r"^((AUTH|CT|EC|MSG|TB|CB|GRP)-[0-9]{2}|AR)(?:\s+|$)")
 DOC_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0-9]+)")
 DATE_CELL_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 SEP_CELL_RE = re.compile(r"^:?-{3,}:?$")
@@ -41,7 +41,8 @@ COLUMNS = [
 ]
 MIN_CELL_CHARS = 4
 MIN_ROWS = 21
-MIN_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 8, "MSG": 3, "TB": 2, "CB": 3, "AR": 1}
+CATEGORY_BY_PREFIX = {"AUTH": "AUTH", "CT": "CT", "EC": "EC", "MSG": "MSG+CB", "TB": "MSG+CB", "CB": "MSG+CB", "GRP": "GRP", "AR": "AR"}
+MIN_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 6, "MSG+CB": 8, "GRP": 2, "AR": 1}
 AR_PII_ANCHORS = ("员工：", "外部：", "内容：", "敏感词", "员工个人知情同意")
 
 
@@ -106,6 +107,8 @@ def validate(rows, links, today):
     merged = 0
     ar_bad = 0
     pii_thin = 0
+    grp_bad = 0
+    ec_group_bad = 0
 
     for line_no, cells in rows:
         item = row_id(cells[0])
@@ -140,6 +143,12 @@ def validate(rows, links, today):
         if DOC_RE.search(path_cell):
             problems.append("接口路径栏混入官方文档链接")
             path_mix += 1
+        if item.startswith("EC-") and "groupchat" in path_cell:
+            problems.append("EC 分类含客户群接口，应独立为 GRP")
+            ec_group_bad += 1
+        if item.startswith("GRP-") and item not in ("GRP-01", "GRP-02"):
+            problems.append("未知 GRP 编号")
+            grp_bad += 1
         findings.append((item, problems))
 
     link_seen = {}
@@ -188,7 +197,8 @@ def validate(rows, links, today):
 
     counts = {}
     for item in matrix_ids:
-        key = item.split("-")[0]
+        prefix = item.split("-")[0]
+        key = CATEGORY_BY_PREFIX.get(prefix, prefix)
         counts[key] = counts.get(key, 0) + 1
 
     coverage = []
@@ -207,10 +217,13 @@ def validate(rows, links, today):
         or ar_bad > 0
         or pii_thin > 0
         or bool(dup)
-        or len(matrix_ids) < MIN_ROWS
+        or len(matrix_ids) != MIN_ROWS
+        or counts != MIN_BY_CATEGORY
         or bool(missing_links)
         or bool(extra_links)
         or bool(coverage)
+        or grp_bad > 0
+        or ec_group_bad > 0
     )
     stats = {
         "rows": len(matrix_ids),
@@ -229,6 +242,8 @@ def validate(rows, links, today):
         "link_extra": len(extra_links),
         "counts": counts,
         "coverage": coverage,
+        "grp_bad": grp_bad,
+        "ec_group_bad": ec_group_bad,
         "failed": failed,
     }
     return findings, stats
@@ -262,6 +277,9 @@ def render(path, findings, stats, today):
     lines.append("个人信息字段只有标识: " + str(stats["pii_thin"]))
     lines.append("重复编号: " + str(stats["dup"]))
     lines.append("分类统计: " + " ".join(key + "=" + str(stats["counts"].get(key, 0)) for key in MIN_BY_CATEGORY))
+    lines.append("类别数: " + str(len(MIN_BY_CATEGORY)))
+    lines.append("GRP 异常: " + str(stats["grp_bad"]))
+    lines.append("EC 群接口残留: " + str(stats["ec_group_bad"]))
     if stats["coverage"]:
         lines.append("覆盖不足: " + " ".join(stats["coverage"]))
     lines.append("结果: " + ("PASS" if not stats["failed"] else "FAIL"))
@@ -305,13 +323,17 @@ def main(argv=None):
             body.append(key + "=" + str(stats["counts"].get(key, 0)))
         body.append("COLS=" + str(stats["cols"]))
         body.append("DATA_COLS=6")
+        body.append("CATEGORIES=6")
+        body.append("GRP=" + str(stats["counts"].get("GRP", 0)))
+        body.append("EC_GROUP=" + str(stats["ec_group_bad"]))
         body.append("LINK_ROWS=" + str(stats["link_rows"]))
         body.append("RESULT=" + ("PASS" if not stats["failed"] else "FAIL"))
         stats_path.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
 
-    summary = "[check_matrix] rows={0} cols={1} data_cols=6 bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} merged={11} ar_bad={12} pii_thin={13} result={14}".format(
+    summary = "[check_matrix] rows={0} cols={1} data_cols=6 bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} merged={11} ar_bad={12} pii_thin={13} cat6=6 grp={14} ec_group={15} result={16}".format(
         stats["rows"], stats["cols"], stats["bad_cols"], stats["missing"], stats["path_mix"], stats["path_mismatch"],
         stats["link_rows"], stats["link_missing"], stats["link_extra"], stats["bad_date"], stats["dup"], stats["merged"], stats["ar_bad"], stats["pii_thin"],
+        stats["counts"].get("GRP", 0), stats["ec_group_bad"],
         "PASS" if not stats["failed"] else "FAIL",
     )
     sys.stdout.write(summary + "\n")

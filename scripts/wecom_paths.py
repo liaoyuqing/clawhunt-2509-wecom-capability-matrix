@@ -11,7 +11,7 @@ docs/checks/link-audit.txt。
   name  接口语义名（须与主表路径栏或正文对该行的称呼一致）
   doc   developer.work.weixin.qq.com/document/path/<doc> 的文档号
   token 该文档页内应出现的端点或方法特征串（JS-SDK 方法名、事件名、cgi 路径片段）
-  class 能力归属（令牌/通讯录/客户联系/应用消息/聊天工具栏/回调事件/会话存档）
+  class 能力归属（令牌/通讯录/客户联系/消息与回调/客户群/会话存档）
   perm  权限口径枚举（须在 PERM_ENUM 白名单内，verify_offline 逐行校验）
 """
 
@@ -26,17 +26,17 @@ PATHS = {
     "EC-04": {"name": "添加企业标签", "doc": "92117", "token": "add_corp_tag", "class": "客户联系", "perm": "自建+客户联系"},
     "EC-05": {"name": "编辑企业标签", "doc": "92117", "token": "edit_corp_tag", "class": "客户联系", "perm": "自建+客户联系"},
     "EC-06": {"name": "删除企业标签", "doc": "92117", "token": "del_corp_tag", "class": "客户联系", "perm": "自建+客户联系"},
-    "EC-07": {"name": "获取客户群列表", "doc": "92120", "token": "groupchat/list", "class": "客户联系", "perm": "自建+客户联系"},
-    "EC-08": {"name": "获取客户群详情", "doc": "92122", "token": "groupchat/get", "class": "客户联系", "perm": "自建+客户联系"},
-    "MSG-01": {"name": "发送应用消息", "doc": "90236", "token": "message/send", "class": "应用消息", "perm": "自建"},
-    "MSG-02": {"name": "模板卡片消息", "doc": "101032", "token": "template_card", "class": "应用消息", "perm": "自建"},
-    "MSG-03": {"name": "更新模板卡片消息", "doc": "94888", "token": "update_template_card", "class": "应用消息", "perm": "自建"},
-    "TB-01": {"name": "聊天工具栏入口识别", "doc": "91789", "token": "ww.getContext", "class": "聊天工具栏", "perm": "自建+客户联系"},
-    "TB-02": {"name": "获取当前外部联系人", "doc": "100746", "token": "ww.getCurExternalContact", "class": "聊天工具栏", "perm": "自建+客户联系"},
-    "CB-01": {"name": "回调配置与加解密", "doc": "90930", "token": "msg_signature", "class": "回调事件", "perm": "自建"},
-    "CB-02": {"name": "成员变更事件", "doc": "90970", "token": "change_contact", "class": "回调事件", "perm": "通讯录"},
-    "CB-03": {"name": "外部联系人变更事件", "doc": "92130", "token": "change_external_contact", "class": "回调事件", "perm": "自建+客户联系"},
-    "AR": {"name": "会话内容存档", "doc": "91774", "token": "GetChatData(", "class": "会话存档", "perm": "存档"},
+    "GRP-01": {"name": "获取客户群列表", "doc": "92120", "token": "groupchat/list", "class": "客户群", "perm": "自建+客户联系"},
+    "GRP-02": {"name": "获取客户群详情", "doc": "92122", "token": "groupchat/get", "class": "客户群", "perm": "自建+客户联系"},
+    "MSG-01": {"name": "发送应用消息", "doc": "90236", "token": "message/send", "class": "消息与回调", "perm": "自建"},
+    "MSG-02": {"name": "模板卡片消息", "doc": "101032", "token": "template_card", "class": "消息与回调", "perm": "自建"},
+    "MSG-03": {"name": "更新模板卡片消息", "doc": "94888", "token": "update_template_card", "class": "消息与回调", "perm": "自建"},
+    "TB-01": {"name": "聊天工具栏入口识别", "doc": "91789", "token": "ww.getContext", "class": "消息与回调", "perm": "自建+客户联系"},
+    "TB-02": {"name": "获取当前外部联系人", "doc": "100746", "token": "ww.getCurExternalContact", "class": "消息与回调", "perm": "自建+客户联系"},
+    "CB-01": {"name": "回调配置与加解密", "doc": "90930", "token": "msg_signature", "class": "消息与回调", "perm": "自建"},
+    "CB-02": {"name": "成员变更事件", "doc": "90970", "token": "change_contact", "class": "消息与回调", "perm": "通讯录"},
+    "CB-03": {"name": "外部联系人变更事件", "doc": "92130", "token": "change_external_contact", "class": "消息与回调", "perm": "自建+客户联系"},
+    "AR": {"name": "会话内容存档", "doc": "91774", "token": "GetChatData(", "class": "会话内容存档", "perm": "存档"},
 }
 
 PERM_ENUM = ("自建", "通讯录", "客户联系", "自建+客户联系", "存档")

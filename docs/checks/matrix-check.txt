@@ -13,8 +13,6 @@
 [PASS] EC-04
 [PASS] EC-05
 [PASS] EC-06
-[PASS] EC-07
-[PASS] EC-08
 [PASS] MSG-01
 [PASS] MSG-02
 [PASS] MSG-03
@@ -23,6 +21,8 @@
 [PASS] CB-01
 [PASS] CB-02
 [PASS] CB-03
+[PASS] GRP-01
+[PASS] GRP-02
 [PASS] AR
 [PASS] AUTH-01（链接表）
 [PASS] CT-01（链接表）
@@ -34,8 +34,6 @@
 [PASS] EC-04（链接表）
 [PASS] EC-05（链接表）
 [PASS] EC-06（链接表）
-[PASS] EC-07（链接表）
-[PASS] EC-08（链接表）
 [PASS] MSG-01（链接表）
 [PASS] MSG-02（链接表）
 [PASS] MSG-03（链接表）
@@ -44,6 +42,8 @@
 [PASS] CB-01（链接表）
 [PASS] CB-02（链接表）
 [PASS] CB-03（链接表）
+[PASS] GRP-01（链接表）
+[PASS] GRP-02（链接表）
 [PASS] AR（链接表）
 
 主表行数: 21
@@ -60,5 +60,8 @@
 AR 字段未按身份拆类: 0
 个人信息字段只有标识: 0
 重复编号: 0
-分类统计: AUTH=1 CT=3 EC=8 MSG=3 TB=2 CB=3 AR=1
+分类统计: AUTH=1 CT=3 EC=6 MSG+CB=8 GRP=2 AR=1
+类别数: 6
+GRP 异常: 0
+EC 群接口残留: 0
 结果: PASS
