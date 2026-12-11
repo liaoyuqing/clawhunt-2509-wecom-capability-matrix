@@ -12,6 +12,7 @@
 | docs/session-archive.md | 会话内容存档专项说明：开通前提、员工告知与同意、合规风险、纳入判定 |
 | docs/phase2-scope.md | 二期首批接入范围建议：优先级、理由、不纳入项、相对排期、验收与回滚 |
 | docs/stub-contract.md | 接口桩与联调契约：桩端点映射、响应约定、异常场景 |
+| docs/preview-auth.md | 侧边栏预览鉴权：无状态签名 token、环境密钥、preview_nonce 原子消费、多 worker 一致性与失败返回 |
 | scripts/check_matrix.py | 清单完整性校验：主表 7 列（编号 + 6 个数据列）齐全且列数严格为 7、字段与对接点不得合并、独立链接表每行都有 https 链接与合法日期、链接表编号与主表一一对应（缺行/多行都报错）、编号唯一，并按 scripts/wecom_paths.py 的映射校验「文档 id ↔ 接口语义」是否错配（错配即 exit 1） |
 | scripts/wecom_paths.py | 接口编号 → 接口语义 → 官方文档 path id → 页内端点特征串 的静态映射表，是链接审计的单一事实源 |
 | scripts/check_links.py | 官方文档链接检查：默认联网记录 HTTP 状态码、页面标题与抓取时间（docs/checks/links.txt、docs/checks/check-links.txt），加 --offline 只做格式与去重校验 |
@@ -19,6 +20,7 @@
 | scripts/constant_path_lookup.py | 侧边栏取数的恒定路径参考实现：入参白名单（字符串、1–64 字符、可打印 ASCII 0x21–0x7E），非法输入直接 400 且不查库（只写 reason + request_id 告警，不记原值）；合法输入走单一参数化查询 + 定长 404，原值绑参，不做归一化、折叠、裁剪或填充 |
 | scripts/check_constant_path.py | 恒定路径自测：内存 sqlite3 + 语句记录器，断言四类合法输入（不存在/越权 org/越权 site/软删除）各执行 1 条相同 SQL、3 个参数、404 响应体逐字相同（69 字节）；12 类非法输入全部 400 且零查询、告警 12 条；6 组碰撞反例在旧归一化下本会撞成同 key，本实现全部 400，另有 9 个真实键变体同样 400、真实键仍 404 |
 | scripts/check_fixtures.py | 接口桩样例校验：JSON 合法性、必需字段、个人信息模式扫描 |
+| scripts/check_body_repro.py | 正文原样复现自检：抽取正文内嵌 Python 代码块，检测并拒绝 HTML 实体，逐块 py_compile 后真实运行，断言 stdout 含 result=PASS 与 nonce_replay=401（EXIT=0） |
 | docs/checks/ | 校验证据：清单校验报告、行数统计、链接状态、离线校验报告、样例校验报告、文档链接审计（link-audit.txt）、恒定路径自测报告（constant-path.txt） |
 
 ## 目录结构
@@ -31,6 +33,7 @@
 │   ├── session-archive.md
 │   ├── phase2-scope.md
 │   ├── stub-contract.md
+│   ├── preview-auth.md
 │   └── checks
 │       ├── matrix-check.txt
 │       ├── row-count.txt
@@ -40,11 +43,13 @@
 │       ├── offline-verify.txt
 │       ├── link-audit.txt
 │       ├── constant-path.txt
-│       └── fixtures-check.txt
+│       ├── fixtures-check.txt
+│       └── body-repro.txt
 ├── scripts
 │   ├── check_matrix.py
 │   ├── check_links.py
 │   ├── check_fixtures.py
+│   ├── check_body_repro.py
 │   ├── constant_path_lookup.py
 │   ├── check_constant_path.py
 │   ├── wecom_paths.py
