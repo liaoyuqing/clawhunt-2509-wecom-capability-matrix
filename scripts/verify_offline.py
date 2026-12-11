@@ -3,10 +3,10 @@
 """离线校验企业微信能力清单，不联网、不依赖第三方库。
 
 断言：
-1. 主表 21 行，每行正好 6 列：能力名 + 接口路径、所需权限、调用频率限制、
-   管理后台配置、个人信息字段与对接点（AC1 六栏合于 6 列）；
+1. 主表 21 行，每行 7 列：能力名 + 6 个数据列（接口路径、所需权限、调用频率限制、
+   管理后台配置、个人信息字段、对接点），对应 AC1 六栏，字段与对接点各占一列；
 2. 6 个数据列逐列断言，输出 col_path/col_perm/col_freq/col_cfg/col_pii/col_hook 六行，
-   任一列 bad>0 即失败：接口路径须是 cgi/服务端 URL/回调路径/官方 SDK，或带具体方法名的
+   任一列 bad>0 即失败；个人信息字段与对接点不得同列或合并成同一值；接口路径须是 cgi/服务端 URL/回调路径/官方 SDK，或带具体方法名的
    JS-SDK（ww.xxx，不接受泛指的「JS-SDK」）；权限栏带「权限类别：<枚举>；」且与映射表一致；
    频控含数字或事件型例外；配置栏含配置动作（CB/AR 外须含企业可信IP）；字段栏含字段类别；
    对接点栏含一期模块原文全名且无裸缩写（CRM / 助手）；
@@ -32,14 +32,15 @@ DOC_ID_RE = re.compile(r"^[0-9]{5,6}$")
 DATE_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 PERM_RE = re.compile(r"权限类别：([^；]+)；")
 EXPECTED_ROWS = 21
-EXPECTED_COLS = 6
+DATA_COLS = 6
+EXPECTED_COLS = 7
 MIN_CELL_CHARS = 4
 PATH_COL = 1
 PERM_COL = 2
 FREQ_COL = 3
 CFG_COL = 4
 PII_COL = 5
-HOOK_COL = 5
+HOOK_COL = 6
 CATEGORIES = ("AUTH", "CT", "EC", "MSG", "TB", "CB", "AR")
 
 CFG_WORDS = ("配置", "开启", "加入", "设置", "创建", "开通", "范围", "IP", "权限")
@@ -137,7 +138,7 @@ def meta_problems():
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="离线校验 6 列能力清单与独立链接表，不联网")
+    parser = argparse.ArgumentParser(description="离线校验 7 列（编号 + 6 个数据列）能力清单与独立链接表，不联网")
     parser.add_argument("--root", default=".", help="仓库根目录")
     parser.add_argument("--matrix", default="docs/capability-matrix.md", help="主表路径")
     parser.add_argument("--out", default="docs/checks/offline-verify.txt", help="报告输出路径")
@@ -178,6 +179,7 @@ def main(argv=None):
     path_mix = 0
     cfg_no_ip = 0
     dup = 0
+    merged = 0
     seen = set()
     category_count = {}
     name_bad = 0
@@ -194,7 +196,7 @@ def main(argv=None):
         if meta and meta["name"] not in cells[0]:
             name_bad += 1
             sys.stderr.write("[verify_offline] 能力名缺映射表全名: " + id_value + "\n")
-        for index in (PATH_COL, PERM_COL, FREQ_COL, CFG_COL, PII_COL):
+        for index in (PATH_COL, PERM_COL, FREQ_COL, CFG_COL, PII_COL, HOOK_COL):
             if len(cells[index]) < MIN_CELL_CHARS:
                 missing += 1
         if meta and not wecom_paths.path_has_token(id_value, cells[PATH_COL]):
@@ -204,6 +206,9 @@ def main(argv=None):
             if not fn(id_value, cells[index]):
                 col_bad[name] += 1
                 sys.stderr.write("[verify_offline] 列 " + name + " 格式不合格: " + id_value + "\n")
+        if cells[PII_COL] == cells[HOOK_COL] or "对接点" in cells[PII_COL] or "个人信息字段" in cells[HOOK_COL]:
+            merged += 1
+            sys.stderr.write("[verify_offline] 个人信息字段与对接点合并: " + id_value + "\n")
         if meta and meta.get("class") == "聊天工具栏" and "客户联系" not in cells[PERM_COL]:
             col_bad["perm"] += 1
             sys.stderr.write("[verify_offline] 列 perm 格式不合格: " + id_value + "（聊天工具栏须标客户联系）\n")
@@ -252,6 +257,7 @@ def main(argv=None):
         and dup == 0
         and cfg_no_ip == 0
         and name_bad == 0
+        and merged == 0
         and len(links) == EXPECTED_ROWS
         and link_missing == 0
         and link_bad == 0
@@ -266,7 +272,7 @@ def main(argv=None):
     summary = (
         "rows={0} cols={1} missing={2} col_bad={3} path_mix={4} dup={5} cfg_ip={6} name_bad={7} "
         "link_rows={8} link_missing={9} link_bad={10} link_dup={11} link_date_bad={12} link_doc_mismatch={13} "
-        "link_cover={14}/{15} perm_enum={16} result={17}"
+        "link_cover={14}/{15} perm_enum={16} merged={17} result={18}"
     ).format(
         len(rows),
         EXPECTED_COLS,
@@ -285,11 +291,12 @@ def main(argv=None):
         len(link_ids),
         len(matrix_ids),
         len(wecom_paths.PERM_ENUM),
+        merged,
         "PASS" if passed else "FAIL",
     )
 
     lines = [
-        "离线校验（不联网，纯标准库；主表 6 列逐列断言 + 独立链接表覆盖断言）",
+        "离线校验（不联网，纯标准库；主表 7 列 = 编号 + 6 个数据列，逐列断言 + 独立链接表覆盖断言）",
         "数据源: " + args.matrix,
         "主表行数: " + str(len(rows)),
         "主表列数异常: " + str(bad_cols),
@@ -302,6 +309,7 @@ def main(argv=None):
         "重复编号: " + str(dup),
         "配置栏缺企业可信IP: " + str(cfg_no_ip),
         "能力名缺全名: " + str(name_bad),
+        "个人信息字段与对接点合并: " + str(merged),
         "链接表行数: " + str(len(links)),
         "链接表缺链接: " + str(link_missing),
         "链接表坏链接: " + str(link_bad),

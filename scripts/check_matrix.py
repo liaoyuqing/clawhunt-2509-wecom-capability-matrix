@@ -3,8 +3,8 @@
 """校验企业微信能力清单的完整性。
 
 检查项：
-1. 主表每个能力项固定 6 列：能力名 + 接口路径、所需权限、调用频率限制、管理后台配置、
-   个人信息字段与对接点，6 列均不得为空；
+1. 主表每个能力项固定 7 列：能力名 + 6 个数据列（接口路径、所需权限、调用频率限制、
+   管理后台配置、个人信息字段、对接点），6 个数据列均不得为空，字段与对接点不得同列或合并；
 2. 官方文档链接与抓取日期在独立的链接表（编号/官方文档链接/抓取日期）：每行都必须有
    https 链接与合法日期，21 行与主表编号一一对应，无重复、无遗漏、无多余；
 3. 接口路径栏不得混排官方文档链接与日期；
@@ -28,14 +28,16 @@ DOC_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0
 DATE_CELL_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 SEP_CELL_RE = re.compile(r"^:?-{3,}:?$")
 
-EXPECTED_COLS = 6
+DATA_COLS = 6
+EXPECTED_COLS = 7
 COLUMNS = [
     (0, "能力名"),
     (1, "接口路径"),
     (2, "所需权限"),
     (3, "调用频率限制"),
     (4, "管理后台配置"),
-    (5, "个人信息字段与对接点"),
+    (5, "个人信息字段"),
+    (6, "对接点"),
 ]
 MIN_CELL_CHARS = 4
 MIN_ROWS = 21
@@ -100,6 +102,7 @@ def validate(rows, links, today):
     bad_cols = 0
     bad_date = 0
     path_mismatch = 0
+    merged = 0
 
     for line_no, cells in rows:
         item = row_id(cells[0])
@@ -110,13 +113,16 @@ def validate(rows, links, today):
         seen.add(item)
 
         if len(cells) != EXPECTED_COLS:
-            problems.append("列数应为 6 列，实为 " + str(len(cells)))
+            problems.append("列数应为 7 列（编号 + 6 个数据列），实为 " + str(len(cells)))
             bad_cols += 1
         for index, name in COLUMNS:
             cell = cells[index] if index < len(cells) else ""
             if len(cell) < MIN_CELL_CHARS:
                 problems.append("缺少" + name)
                 missing += 1
+        if len(cells) == EXPECTED_COLS and (cells[5] == cells[6] or "对接点" in cells[5] or "个人信息字段" in cells[6]):
+            problems.append("个人信息字段与对接点不得同列或合并")
+            merged += 1
 
         path_cell = cells[1] if len(cells) > 1 else ""
         if DOC_RE.search(path_cell):
@@ -185,6 +191,7 @@ def validate(rows, links, today):
         or path_mix > 0
         or path_mismatch > 0
         or bad_date > 0
+        or merged > 0
         or bool(dup)
         or len(matrix_ids) < MIN_ROWS
         or bool(missing_links)
@@ -199,6 +206,7 @@ def validate(rows, links, today):
         "path_mix": path_mix,
         "path_mismatch": path_mismatch,
         "bad_date": bad_date,
+        "merged": merged,
         "dup": len(dup),
         "link_rows": len(link_ids),
         "link_missing": len(missing_links),
@@ -215,7 +223,7 @@ def render(path, findings, stats, today):
     lines.append("能力清单完整性校验")
     lines.append("文件: " + path.as_posix())
     lines.append("校验日期: " + today.isoformat())
-    lines.append("规则: 主表每行 6 列（能力名 + 接口路径/所需权限/频率限制/后台配置/字段与对接点）；官方文档链接与抓取日期在独立链接表；接口路径栏不混排链接")
+    lines.append("规则: 主表每行 7 列（能力名 + 6 个数据列：接口路径/所需权限/频率限制/后台配置/个人信息字段/对接点）；字段与对接点不得合并；官方文档链接与抓取日期在独立链接表；接口路径栏不混排链接")
     lines.append("")
     for item, problems in findings:
         if problems:
@@ -233,6 +241,7 @@ def render(path, findings, stats, today):
     lines.append("链接表缺编号: " + str(stats["link_missing"]))
     lines.append("链接表多余编号: " + str(stats["link_extra"]))
     lines.append("日期异常: " + str(stats["bad_date"]))
+    lines.append("字段与对接点合并: " + str(stats["merged"]))
     lines.append("重复编号: " + str(stats["dup"]))
     lines.append("分类统计: " + " ".join(key + "=" + str(stats["counts"].get(key, 0)) for key in MIN_BY_CATEGORY))
     if stats["coverage"]:
@@ -277,13 +286,14 @@ def main(argv=None):
         for key in MIN_BY_CATEGORY:
             body.append(key + "=" + str(stats["counts"].get(key, 0)))
         body.append("COLS=" + str(stats["cols"]))
+        body.append("DATA_COLS=6")
         body.append("LINK_ROWS=" + str(stats["link_rows"]))
         body.append("RESULT=" + ("PASS" if not stats["failed"] else "FAIL"))
         stats_path.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
 
-    summary = "[check_matrix] rows={0} cols={1} bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} result={11}".format(
+    summary = "[check_matrix] rows={0} cols={1} data_cols=6 bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} merged={11} result={12}".format(
         stats["rows"], stats["cols"], stats["bad_cols"], stats["missing"], stats["path_mix"], stats["path_mismatch"],
-        stats["link_rows"], stats["link_missing"], stats["link_extra"], stats["bad_date"], stats["dup"],
+        stats["link_rows"], stats["link_missing"], stats["link_extra"], stats["bad_date"], stats["dup"], stats["merged"],
         "PASS" if not stats["failed"] else "FAIL",
     )
     sys.stdout.write(summary + "\n")
