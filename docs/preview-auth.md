@@ -28,7 +28,7 @@ def take_nonce(db, n, exp, now):
 ## 校验顺序与失败返回
 
 1. 解析并验签，失败 401（签名/过期/kid）。
-2. 校验 `corp_id/agent_id` 与当前会话绑定，失败 403 `tenant_mismatch`。
+2. 校验 `corp_id/agent_id/org_id/site_id` 与当前会话绑定，失败 403 `tenant_mismatch`。
 3. 校验 scope 含 `crm:contact:read`，失败 403 `invalid_scope`。
 4. 消费 nonce，失败 401 `replayed`。
 5. 以 `org_id/site_id/external_userid` 三条件参数化查询，查不到 404 `not_found`。
