@@ -20,7 +20,7 @@
 | scripts/constant_path_lookup.py | 侧边栏取数的恒定路径参考实现：入参白名单（字符串、1–64 字符、可打印 ASCII 0x21–0x7E），非法输入直接 400 且不查库（只写 reason + request_id 告警，不记原值）；合法输入走单一参数化查询 + 定长 404，原值绑参，不做归一化、折叠、裁剪或填充 |
 | scripts/check_constant_path.py | 恒定路径自测：内存 sqlite3 + 语句记录器，断言四类合法输入（不存在/越权 org/越权 site/软删除）各执行 1 条相同 SQL、3 个参数、404 响应体逐字相同（69 字节）；12 类非法输入全部 400 且零查询、告警 12 条；6 组碰撞反例在旧归一化下本会撞成同 key，本实现全部 400，另有 9 个真实键变体同样 400、真实键仍 404 |
 | scripts/check_fixtures.py | 接口桩样例校验：JSON 合法性、必需字段、个人信息模式扫描 |
-| scripts/check_body_repro.py | 正文原样复现自检：抽取正文内嵌 Python 代码块，检测并拒绝 HTML 实体，逐块 py_compile 后真实运行，断言 stdout 含 result=PASS 与 nonce_replay=401（EXIT=0） |
+| scripts/check_body_repro.py | 正文结构自检：无 python 块时校验 text 标记并输出 `text_only=1`；有 python 块时抽取、检测并拒绝 HTML 实体与三引号，逐块 py_compile 后真实运行，断言 stdout 含 result=PASS 与 nonce_replay=401（EXIT=0） |
 | docs/checks/ | 校验证据：清单校验报告、行数统计、链接状态、离线校验报告、样例校验报告、文档链接审计（link-audit.txt）、恒定路径自测报告（constant-path.txt） |
 
 ## 目录结构
@@ -123,14 +123,13 @@ python scripts/check_constant_path.py
 - 文档链接审计：21 行逐条实测页面标题与接口语义全部一致，path id 与 scripts/wecom_paths.py 映射全部匹配，结果 PASS（docs/checks/link-audit.txt）
 - 恒定路径：四类合法输入（不存在/越权 org/越权 site/软删除）各执行 1 条相同 SQL、3 个参数、404 响应体逐字相同（69 字节）；12 类非法输入全部 400、零条 SQL、告警 12 条且不含原值；6 组碰撞反例与 9 个真实键变体全部 400、真实键仍 404，结果 PASS（docs/checks/constant-path.txt，python scripts/check_constant_path.py 退出码 0）
 
-## 不克隆仓库的自包含片段
+## 正文只含命令与输出
 
-交付正文内嵌两段可直接复制的校验脚本，均只用 Python 标准库，便于粘贴到任意环境；DATA 为 21 个单引号字符串组成的列表，代码块内禁用三引号：
+交付正文不内嵌可执行 python，复现段只列命令与真实 stdout；源码与参数见 `scripts/`。
 
-- verify_2509.py：离线核对 21 行 × 7 段（能力名 + 6 个数据列 + 文档号）与独立链接表，`python verify_2509.py` 直接运行，输出 `rows=21 fields=[6] cols=7 link_rows=21 link_bad=0 link_cover=21/21 result=PASS`；行数不是 21、数据列不是 6 或链接表有缺行、缺日期即 exit 1。
-- check_links_head.py：联网对 README 与 docs 下的 23 条官方文档链接发 HEAD，`python check_links_head.py .` 输出 `links=23 ok=23 result=PASS`；逐条状态与抓取时间以 docs/checks/check-links.txt 为准。
-
-离线环境只跑第一段；仓库版脚本额外覆盖六类计数、逐列格式、文档 id 映射、fixture 与报告落盘。
+- 块 A：`python scripts/verify_offline.py`、`python scripts/check_matrix.py`、`python scripts/check_body_repro.py ../../../solutions/AsterCode/2509-v1.md`，分别输出六列/链接表、6 数据列/类别、正文结构检查。
+- 块 B：用 text 围栏列 `preview_nonce(...)`、`INSERT ... ON CONFLICT`、`PREVIEW_SECRET` 参数、TTL 30 分钟与 iat 偏差 ≤60s，不是可执行代码。
+- `check_body_repro.py` 在正文无 python 块时输出 `blocks=0 py_compile=0 run=0 result=PASS text_only=1`；仓库脚本仍覆盖六类计数、逐列格式、doc id 映射、fixture 与报告落盘。
 
 ## 如何扩展清单
 

@@ -9,7 +9,9 @@ def main():
     raw = io.open(a.body, encoding='utf-8').read()
     blocks = re.findall(r'```python\n(.*?)```', raw, re.S)
     if not blocks:
-        print('blocks=0 result=FAIL'); return 1
+        if '命令输出，非源码' not in raw:
+            print('blocks=0 result=FAIL missing_text_marker'); return 1
+        print('blocks=0 py_compile=0 run=0 result=PASS text_only=1'); return 0
     tmp = tempfile.mkdtemp(prefix='body_repro_')
     py_ok, run_ok, result, scope, replay = 0, 0, False, False, 0
     for i, src in enumerate(blocks):

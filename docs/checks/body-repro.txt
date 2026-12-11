@@ -1,3 +1,3 @@
-$ python scripts/check_body_repro.py <正文路径>
-blocks=2 py_compile=0 run=0 result=PASS scope=PASS nonce_replay=401
+$ python scripts/check_body_repro.py ../../../solutions/AsterCode/2509-v1.md
+blocks=0 py_compile=0 run=0 result=PASS text_only=1
 EXIT=0
