@@ -17,6 +17,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import wecom_paths
+
 ID_RE = re.compile(r"^([A-Z]{2,4}-[0-9]{2}|AR)$")
 DOC_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0-9]+)")
 DATE_RE = re.compile(r"查阅 ([0-9]{4})-([0-9]{2})-([0-9]{2})")
@@ -85,6 +88,7 @@ def validate(rows, today):
     no_date = 0
     path_mix = 0
     bad_date = 0
+    path_mismatch = 0
 
     for line_no, cells in rows:
         item = cells[0]
@@ -104,6 +108,12 @@ def validate(rows, today):
 
         path_cell = cells[1] if len(cells) > 1 else ""
         doc_cell = cells[DOC_COL] if len(cells) > DOC_COL else ""
+        doc_match = DOC_RE.search(doc_cell)
+        doc_id = doc_match.group(1) if doc_match else ""
+        mapping_problems = wecom_paths.check_row(item, doc_id, path_cell)
+        if mapping_problems:
+            path_mismatch += 1
+            problems.extend(mapping_problems)
         if DOC_RE.search(path_cell):
             problems.append("接口路径栏混入官方文档链接")
             path_mix += 1
@@ -145,6 +155,7 @@ def validate(rows, today):
         or no_link > 0
         or no_date > 0
         or path_mix > 0
+        or path_mismatch > 0
         or bad_date > 0
         or bool(dup)
         or len(rows) < MIN_ROWS
@@ -156,6 +167,7 @@ def validate(rows, today):
         "no_link": no_link,
         "no_date": no_date,
         "path_mix": path_mix,
+        "path_mismatch": path_mismatch,
         "bad_date": bad_date,
         "dup": len(dup),
         "counts": counts,
@@ -183,6 +195,7 @@ def render(path, rows, findings, stats, today):
     lines.append("缺链接: " + str(stats["no_link"]))
     lines.append("缺日期: " + str(stats["no_date"]))
     lines.append("路径栏混排: " + str(stats["path_mix"]))
+    lines.append("文档 id 与接口语义错配: " + str(stats["path_mismatch"]))
     lines.append("日期异常: " + str(stats["bad_date"]))
     lines.append("重复编号: " + str(stats["dup"]))
     lines.append("分类统计: " + " ".join(key + "=" + str(stats["counts"].get(key, 0)) for key in MIN_BY_CATEGORY))
@@ -230,8 +243,8 @@ def main(argv=None):
         body.append("RESULT=" + ("PASS" if not stats["failed"] else "FAIL"))
         stats_path.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
 
-    summary = "[check_matrix] rows={0} missing={1} no_link={2} no_date={3} bad_date={4} dup={5} path_mix={6} result={7}".format(
-        stats["rows"], stats["missing"], stats["no_link"], stats["no_date"], stats["bad_date"], stats["dup"], stats["path_mix"],
+    summary = "[check_matrix] rows={0} missing={1} no_link={2} no_date={3} bad_date={4} dup={5} path_mix={6} path_mismatch={7} result={8}".format(
+        stats["rows"], stats["missing"], stats["no_link"], stats["no_date"], stats["bad_date"], stats["dup"], stats["path_mix"], stats["path_mismatch"],
         "PASS" if not stats["failed"] else "FAIL",
     )
     sys.stdout.write(summary + "\n")

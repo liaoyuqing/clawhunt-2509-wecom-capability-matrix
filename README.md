@@ -12,11 +12,12 @@
 | docs/session-archive.md | 会话内容存档专项说明：开通前提、员工告知与同意、合规风险、纳入判定 |
 | docs/phase2-scope.md | 二期首批接入范围建议：优先级、理由、不纳入项、相对排期、验收与回滚 |
 | docs/stub-contract.md | 接口桩与联调契约：桩端点映射、响应约定、异常场景 |
-| scripts/check_matrix.py | 清单完整性校验：6 栏齐全、链接存在、日期合法、编号唯一 |
+| scripts/check_matrix.py | 清单完整性校验：6 栏齐全、链接存在、日期合法、编号唯一，并按 scripts/wecom_paths.py 的映射校验「文档 id ↔ 接口语义」是否错配（错配即 exit 1） |
+| scripts/wecom_paths.py | 接口编号 → 接口语义 → 官方文档 path id → 页内端点特征串 的静态映射表，是链接审计的单一事实源 |
 | scripts/check_links.py | 官方文档链接检查：默认联网记录 HTTP 状态码、页面标题与抓取时间（docs/checks/links.txt、docs/checks/check-links.txt），加 --offline 只做格式与去重校验 |
 | scripts/verify_offline.py | 纯离线一致性校验（不联网）：21 行、8 列、6 栏、编号唯一，且每行官方文档栏同时含官方文档链接与查阅日期、文档号为 5–6 位数字，接口路径栏不混排链接与日期 |
 | scripts/check_fixtures.py | 接口桩样例校验：JSON 合法性、必需字段、个人信息模式扫描 |
-| docs/checks/ | 校验证据：清单校验报告、行数统计、链接状态、离线校验报告、样例校验报告 |
+| docs/checks/ | 校验证据：清单校验报告、行数统计、链接状态、离线校验报告、样例校验报告、文档链接审计（link-audit.txt） |
 
 ## 目录结构
 
@@ -35,11 +36,13 @@
 │       ├── check-links.txt
 │       ├── links-offline.txt
 │       ├── offline-verify.txt
+│       ├── link-audit.txt
 │       └── fixtures-check.txt
 ├── scripts
 │   ├── check_matrix.py
 │   ├── check_links.py
 │   ├── check_fixtures.py
+│   ├── wecom_paths.py
 │   └── verify_offline.py
 └── stubs
     └── fixtures
@@ -91,7 +94,7 @@ python scripts/check_links.py --root . --out docs/checks/links.txt
 python scripts/check_fixtures.py --dir stubs/fixtures --out docs/checks/fixtures-check.txt
 ```
 
-四个脚本均以退出码表示结果：0 通过，1 存在问题，2 输入或参数错误。CI 中直接串联即可，任一失败会中断后续步骤；先跑离线两项，再跑联网链接检查。
+五个脚本均以退出码表示结果：0 通过，1 存在问题，2 输入或参数错误。CI 中直接串联即可，任一失败会中断后续步骤；先跑离线两项，再跑联网链接检查。
 
 ## 本次校验结果
 
@@ -100,6 +103,7 @@ python scripts/check_fixtures.py --dir stubs/fixtures --out docs/checks/fixtures
 - 链接格式离线：23 条去重链接格式全部合法，结果 PASS（docs/checks/links-offline.txt）
 - 链接：23 条官方文档链接全部返回 200，结果 PASS（docs/checks/links.txt；逐条状态与抓取时间见 docs/checks/check-links.txt）
 - 接口桩：8 个样例文件全部通过 JSON 与个人信息模式检查，结果 PASS（docs/checks/fixtures-check.txt）
+- 文档链接审计：21 行逐条实测页面标题与接口语义全部一致，path id 与 scripts/wecom_paths.py 映射全部匹配，结果 PASS（docs/checks/link-audit.txt）
 
 ## 不克隆仓库的自包含片段
 
@@ -115,7 +119,7 @@ python scripts/check_fixtures.py --dir stubs/fixtures --out docs/checks/fixtures
 1. 在 docs/capability-matrix.md 对应分类表的末尾追加一行，固定 8 列：编号、接口路径、应用类型与权限、调用频率限制、管理后台配置、个人信息字段、一期对接点、官方文档与查阅日期（AC2）。
 2. 编号规则为「分类前缀-两位序号」，现有前缀为 AUTH、CT、EC、MSG、TB、CB、AR，序号在分类内递增且不重复。
 3. 接口路径必须是官方文档中真实存在的 cgi 路径或客户端 JS-SDK 方法；没有服务端 cgi 的项写成「企业微信侧端点 + 本系统服务端对接点」两段式，并注明哪一侧是 HTTP 端点。
-4. 第 8 列填写「官方文档链接 （查阅 YYYY-MM-DD）」，接口路径栏不得混排链接与日期；链接指向 developer.work.weixin.qq.com/document/path/ 下的具体文档 ID，日期不能晚于运行当天。
+4. 第 8 列填写「官方文档链接 （查阅 YYYY-MM-DD）」，接口路径栏不得混排链接与日期；链接指向 developer.work.weixin.qq.com/document/path/ 下的具体文档 ID，日期不能晚于运行当天。新增或修改行时先核对 scripts/wecom_paths.py 中该编号的映射，check_matrix.py 会比对「文档 id ↔ 接口语义 ↔ 页内端点特征」，不符即 exit 1。
 5. 6 个必填栏每栏不少于 4 个字符，需要写明具体限制而不是「按官方要求」这类空话。
 6. 修改后重新运行四个脚本，并把新的输出提交到 docs/checks。
 

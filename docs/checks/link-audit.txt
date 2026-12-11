@@ -1,0 +1,30 @@
+WeCom official doc link audit (page titles fetched 2026-12-11)
+Method: GET https://developer.work.weixin.qq.com/document/path/<id>, read <title>, compare with interface semantics;
+        and search the page body for endpoint tokens such as user/list, user/get, change_external_contact.
+Columns: interface id | interface name | path id | page title | verdict
+
+AUTH-01 | 获取 access_token | 91039 | 获取access_token | OK
+CT-01 | 获取部门列表 | 90208 | 获取部门列表 | OK
+CT-02 | 获取部门成员详情 | 90201 | 获取部门成员详情 | OK
+CT-03 | 读取成员 | 90196 | 读取成员 | OK
+EC-01 | 获取客户列表 | 92113 | 获取客户列表 | OK
+EC-02 | 获取客户详情 | 92114 | 获取客户详情 | OK
+EC-03 | 获取企业标签列表 | 92117 | 管理企业标签 | OK
+EC-04 | 添加企业标签 | 92117 | 管理企业标签 | OK
+EC-05 | 编辑企业标签 | 92117 | 管理企业标签 | OK
+EC-06 | 删除企业标签 | 92117 | 管理企业标签 | OK
+EC-07 | 获取客户群列表 | 92120 | 获取客户群列表 | OK
+EC-08 | 获取客户群详情 | 92122 | 获取客户群详情 | OK
+MSG-01 | 发送应用消息 | 90236 | 发送应用消息 | OK
+MSG-02 | 模板卡片消息 | 101032 | 模板卡片类型 | OK
+MSG-03 | 更新模板卡片消息 | 94888 | 更新模版卡片消息 | OK
+TB-01 | 聊天工具栏入口识别 | 91789 | 聊天工具栏接口 | OK
+TB-02 | 获取当前外部联系人 | 100746 | 获取当前客户ID | OK
+CB-01 | 回调配置与加解密 | 90930 | 回调配置 | OK
+CB-02 | 成员变更事件 | 90970 | 成员变更通知 | OK
+CB-03 | 外部联系人变更事件 | 92130 | 事件格式 | OK
+AR | 会话内容存档 | 91774 | 获取会话内容 | OK
+
+total: rows=21 ok=21 fixed=0 result=PASS
+note: pages 101032 and 91774 are script-rendered without cgi literals; judged by title and semantics.
+note: CT-02 -> 90201 (获取部门成员详情, body contains user/list) and CT-03 -> 90196 (读取成员, body contains user/get) verified OK.
