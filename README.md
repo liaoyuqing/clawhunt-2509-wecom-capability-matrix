@@ -14,7 +14,7 @@
 | docs/stub-contract.md | 接口桩与联调契约：桩端点映射、响应约定、异常场景 |
 | scripts/check_matrix.py | 清单完整性校验：6 栏齐全、链接存在、日期合法、编号唯一 |
 | scripts/check_links.py | 官方文档链接检查：默认联网记录 HTTP 状态码、页面标题与抓取时间（docs/checks/links.txt、docs/checks/check-links.txt），加 --offline 只做格式与去重校验 |
-| scripts/verify_offline.py | 纯离线一致性校验（不联网）：26 行、7 列、6 栏、编号唯一，且每行接口路径栏同时含官方文档链接与查阅日期 |
+| scripts/verify_offline.py | 纯离线一致性校验（不联网）：26 行、7 列、6 栏、编号唯一，且每行接口路径栏同时含官方文档链接与查阅日期、文档号为 5–6 位数字 |
 | scripts/check_fixtures.py | 接口桩样例校验：JSON 合法性、必需字段、个人信息模式扫描 |
 | docs/checks/ | 校验证据：清单校验报告、行数统计、链接状态、离线校验报告、样例校验报告 |
 
@@ -96,7 +96,7 @@ python scripts/check_fixtures.py --dir stubs/fixtures --out docs/checks/fixtures
 ## 本次校验结果
 
 - 清单：26 行，6 栏缺失 0，缺链接 0，日期异常 0，重复编号 0，结果 PASS（docs/checks/matrix-check.txt、docs/checks/row-count.txt）
-- 离线一致性：26 行、7 列、6 栏缺失 0、路径栏缺文档 0、路径栏缺日期 0、重复编号 0、坏链接 0、日期异常 0，结果 PASS（docs/checks/offline-verify.txt）
+- 离线一致性：26 行、7 列、6 栏缺失 0、路径栏缺文档 0、路径栏缺日期 0、重复编号 0、坏链接 0、日期异常 0、文档号异常 0，结果 PASS（docs/checks/offline-verify.txt）
 - 链接格式离线：23 条去重链接格式全部合法，结果 PASS（docs/checks/links-offline.txt）
 - 链接：23 条官方文档链接全部返回 200，结果 PASS（docs/checks/links.txt；逐条状态与抓取时间见 docs/checks/check-links.txt）
 - 接口桩：8 个样例文件全部通过 JSON 与个人信息模式检查，结果 PASS（docs/checks/fixtures-check.txt）

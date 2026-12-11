@@ -16,6 +16,7 @@ from pathlib import Path
 
 ID_RE = re.compile(r"^(AUTH|CT|EC|MSG|TB|CB|AR)-[0-9]{2}$")
 DOC_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0-9]+)")
+DOC_ID_RE = re.compile(r"^[0-9]{5,6}$")
 DATE_RE = re.compile(r"查阅 ([0-9]{4})-([0-9]{2})-([0-9]{2})")
 EXPECTED_ROWS = 26
 EXPECTED_COLS = 7
@@ -74,6 +75,7 @@ def main(argv=None):
     no_date = 0
     bad_link = 0
     bad_date = 0
+    bad_doc_id = 0
     dup = 0
     seen = set()
     category_count = {}
@@ -90,10 +92,15 @@ def main(argv=None):
             if len(cells[index]) < MIN_CELL_CHARS:
                 missing += 1
         path_cell = cells[PATH_COL]
-        if not DOC_RE.search(path_cell):
+        doc_match = DOC_RE.search(path_cell)
+        if not doc_match:
             no_doc += 1
             bad_link += 1
             sys.stderr.write("[verify_offline] 路径栏缺官方文档: " + row_id + "\n")
+        elif not DOC_ID_RE.match(doc_match.group(1)):
+            bad_doc_id += 1
+            bad_link += 1
+            sys.stderr.write("[verify_offline] 文档号非 5-6 位数字: " + row_id + "\n")
         match = DATE_RE.search(path_cell)
         if not match:
             no_date += 1
@@ -112,11 +119,12 @@ def main(argv=None):
         and dup == 0
         and bad_link == 0
         and bad_date == 0
+        and bad_doc_id == 0
         and categories_ok
     )
 
     summary = (
-        "rows={0} cols={1} missing={2} path_doc={3} path_date={4} dup={5} bad_link={6} bad_date={7} result={8}"
+        "rows={0} cols={1} missing={2} path_doc={3} path_date={4} dup={5} bad_link={6} bad_date={7} doc_id={8} result={9}"
     ).format(
         len(rows),
         EXPECTED_COLS,
@@ -126,6 +134,7 @@ def main(argv=None):
         dup,
         bad_link,
         bad_date,
+        bad_doc_id,
         "PASS" if passed else "FAIL",
     )
 
@@ -140,6 +149,7 @@ def main(argv=None):
         "重复编号: " + str(dup),
         "坏链接: " + str(bad_link),
         "日期异常: " + str(bad_date),
+        "文档号异常: " + str(bad_doc_id),
     ]
     for category in CATEGORIES:
         lines.append("分类 " + category + ": " + str(category_count.get(category, 0)) + " 行")
