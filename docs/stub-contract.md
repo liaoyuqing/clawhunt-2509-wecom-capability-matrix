@@ -45,3 +45,10 @@
 - 运行 python scripts/check_fixtures.py 可校验全部 fixture 是否为合法 JSON、是否包含必需字段、是否出现手机号、邮箱、身份证号等个人信息模式。
 - 运行结果写入 docs/checks/fixtures-check.txt。
 - 新增 fixture 时保持命名与上表一致，并在本文件补一行映射。
+
+## 6. 侧边栏取数与 404 约定
+
+- 侧边栏摘要接口 `GET /api/crm/contacts/{external_userid}` 不接受请求参数指定 org，调用方身份取自本系统会话。
+- 不存在 / 越权（org、site 不匹配）/ 已软删除一律返回同一个 404，响应体为定长 JSON：`{"error":"not_found","request_id":"<32 位固定长度>"}`。
+- 实现为恒定路径查询（参考实现 scripts/constant_path_lookup.py:22-53）：先归一化 external_userid（空值、非字符串、超长、含不可打印字符一律替换为定长占位值），再以绑参方式执行同一条 SQL（`SELECT id FROM external_contact WHERE org_id = ? AND site_id = ? AND external_userid = ? AND deleted_at IS NULL LIMIT 1`），命中与否都不提前返回、都执行同一条语句并丢弃结果；不伪造 `SELECT 1 ... WHERE id = ''` 之类的补齐查询。
+- 自测 scripts/check_constant_path.py:44-82 用内存 sqlite3 与语句记录器，断言不存在/空值/超长/越权/软删除五类输入各只执行 1 条相同 SQL（3 个参数）、响应体逐字相同且长度固定；`python scripts/check_constant_path.py` 退出码 0 表示通过。

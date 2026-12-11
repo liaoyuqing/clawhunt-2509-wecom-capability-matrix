@@ -16,6 +16,8 @@
 | scripts/wecom_paths.py | 接口编号 → 接口语义 → 官方文档 path id → 页内端点特征串 的静态映射表，是链接审计的单一事实源 |
 | scripts/check_links.py | 官方文档链接检查：默认联网记录 HTTP 状态码、页面标题与抓取时间（docs/checks/links.txt、docs/checks/check-links.txt），加 --offline 只做格式与去重校验 |
 | scripts/verify_offline.py | 纯离线一致性校验（不联网）：21 行、8 列、编号唯一；6 栏逐列断言非空与格式（col_path/col_perm/col_freq/col_cfg/col_pii/col_hook 六行 ok/bad 统计，任一 bad>0 即 exit 1），且每行官方文档栏同时含官方文档链接与查阅日期、文档号为 5–6 位数字，接口路径栏不混排链接与日期 |
+| scripts/constant_path_lookup.py | 侧边栏取数的恒定路径参考实现：单一参数化查询 + 定长 404；空值/非法 id 用定长占位值绑参，不做伪造补齐查询 |
+| scripts/check_constant_path.py | 恒定路径自测：内存 sqlite3 + 语句记录器，断言不存在/空值/超长/越权/软删除五类输入执行同一条 SQL、参数个数相同、响应体逐字相同 |
 | scripts/check_fixtures.py | 接口桩样例校验：JSON 合法性、必需字段、个人信息模式扫描 |
 | docs/checks/ | 校验证据：清单校验报告、行数统计、链接状态、离线校验报告、样例校验报告、文档链接审计（link-audit.txt） |
 
@@ -42,6 +44,8 @@
 │   ├── check_matrix.py
 │   ├── check_links.py
 │   ├── check_fixtures.py
+│   ├── constant_path_lookup.py
+│   ├── check_constant_path.py
 │   ├── wecom_paths.py
 │   └── verify_offline.py
 └── stubs
@@ -94,16 +98,23 @@ python scripts/check_links.py --root . --out docs/checks/links.txt
 python scripts/check_fixtures.py --dir stubs/fixtures --out docs/checks/fixtures-check.txt
 ```
 
-五个脚本均以退出码表示结果：0 通过，1 存在问题，2 输入或参数错误。CI 中直接串联即可，任一失败会中断后续步骤；先跑离线两项，再跑联网链接检查。
+侧边栏取数恒定路径自测（离线，无第三方库）：
+
+```bash
+python scripts/check_constant_path.py
+```
+
+七个脚本均以退出码表示结果：0 通过，1 存在问题，2 输入或参数错误。CI 中直接串联即可，任一失败会中断后续步骤；先跑离线两项，再跑联网链接检查。
 
 ## 本次校验结果
 
 - 清单：21 行，6 栏缺失 0，缺链接 0，日期异常 0，重复编号 0，结果 PASS（docs/checks/matrix-check.txt、docs/checks/row-count.txt）
-- 离线一致性：21 行、8 列、6 栏缺失 0、6 栏逐列格式不合格 0（col_path/col_perm/col_freq/col_cfg/col_pii/col_hook 均 ok=21 bad=0）、文档栏缺链接 0、文档栏缺日期 0、路径栏混排 0、重复编号 0、坏链接 0、日期异常 0、文档号异常 0，结果 PASS（docs/checks/offline-verify.txt）
+- 离线一致性：21 行、8 列、6 栏缺失 0、6 栏逐列格式不合格 0（col_path/col_perm/col_freq/col_cfg/col_pii/col_hook 均 ok=21 bad=0，权限枚举白名单 5 类 perm_enum=5）、文档栏缺链接 0、文档栏缺日期 0、路径栏混排 0、重复编号 0、坏链接 0、日期异常 0、文档号异常 0，结果 PASS（docs/checks/offline-verify.txt）
 - 链接格式离线：23 条去重链接格式全部合法，结果 PASS（docs/checks/links-offline.txt）
 - 链接：23 条官方文档链接全部返回 200，结果 PASS（docs/checks/links.txt；逐条状态与抓取时间见 docs/checks/check-links.txt）
 - 接口桩：8 个样例文件全部通过 JSON 与个人信息模式检查，结果 PASS（docs/checks/fixtures-check.txt）
 - 文档链接审计：21 行逐条实测页面标题与接口语义全部一致，path id 与 scripts/wecom_paths.py 映射全部匹配，结果 PASS（docs/checks/link-audit.txt）
+- 恒定路径：5 类输入（不存在/空值/超长/越权/软删除）各执行 1 条相同 SQL、3 个参数、响应体逐字相同（69 字节），结果 PASS（python scripts/check_constant_path.py 退出码 0）
 
 ## 不克隆仓库的自包含片段
 
@@ -117,11 +128,11 @@ python scripts/check_fixtures.py --dir stubs/fixtures --out docs/checks/fixtures
 ## 如何扩展清单
 
 1. 在 docs/capability-matrix.md 对应分类表的末尾追加一行，固定 8 列：编号、接口路径、应用类型与权限、调用频率限制、管理后台配置、个人信息字段、一期对接点、官方文档与查阅日期（AC2）。
-2. 编号规则为「分类前缀-两位序号」，现有前缀为 AUTH、CT、EC、MSG、TB、CB、AR，序号在分类内递增且不重复。
+2. 编号规则为「分类前缀-两位序号」，现有前缀为 AUTH、CT、EC、MSG、TB、CB、AR，序号在分类内递增且不重复。权限栏须以「权限类别：<枚举>；」开头，枚举取自 scripts/wecom_paths.py 的 PERM_ENUM（自建/通讯录/客户联系/自建+客户联系/存档）；聊天工具栏（TB-01、TB-02）属客户联系能力，必须写「自建+客户联系」并含「客户联系」标志词，verify_offline.py 会拒绝其他写法。
 3. 接口路径必须是官方文档中真实存在的 cgi 路径或客户端 JS-SDK 方法；没有服务端 cgi 的项写成「企业微信侧端点 + 本系统服务端对接点」两段式，并注明哪一侧是 HTTP 端点。
 4. 第 8 列填写「官方文档链接 （查阅 YYYY-MM-DD）」，接口路径栏不得混排链接与日期；链接指向 developer.work.weixin.qq.com/document/path/ 下的具体文档 ID，日期不能晚于运行当天。新增或修改行时先核对 scripts/wecom_paths.py 中该编号的映射，check_matrix.py 会比对「文档 id ↔ 接口语义 ↔ 页内端点特征」，不符即 exit 1。
 5. 6 个必填栏每栏不少于 4 个字符，需要写明具体限制而不是「按官方要求」这类空话。
-6. 修改后重新运行五个脚本，并把新的输出提交到 docs/checks。
+6. 修改后重新运行七个脚本，并把新的输出提交到 docs/checks。
 
 新增接口桩时，在 stubs/fixtures 下按现有命名新增 JSON 文件，顶层包含 errcode 或 Event 字段，不使用真实手机号、邮箱、身份证号，然后在 docs/stub-contract.md 的映射表补一行。
 

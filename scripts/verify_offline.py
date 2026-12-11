@@ -2,11 +2,12 @@
 # -*- coding: utf-8 -*-
 """离线校验企业微信能力清单，不联网、不依赖第三方库。
 
-断言：主表 21 行、每行 8 列（编号 + AC1 的 6 个必填栏 + 官方文档与查阅日期栏）、6 栏逐列校验，
-每栏先断言非空再断言格式：接口路径为 cgi/URL/JS-SDK 形态、权限含应用类型枚举、频控含数字、
-后台配置含配置动作、个人信息字段含字段类别、对接点含一期模块枚举；每列打印 col_X ok/bad。
+断言：主表 21 行、每行 8 列（编号 + AC1 的 6 个必填栏 + 官方文档与查阅日期栏）、6 栏逐列校验；
+每栏先断言非空再断言格式：接口路径为 cgi/URL/JS-SDK 形态；权限栏必须带「权限类别：<枚举>；」前缀，
+枚举须在 PERM_ENUM 白名单内且与 wecom_paths.py 的能力归属一致、标志词齐全（聊天工具栏属客户联系能力）；
+频控含数字或事件型例外；后台配置含配置动作；个人信息字段含字段类别；对接点含一期模块枚举。
 另断言编号唯一、第 8 列同时含官方文档链接与查阅日期、路径栏不混排链接、日期合法、文档号 5-6 位。
-退出码：0 通过；1 校验失败（含任一列 bad>0、列数不足 8）；2 文件或参数错误。
+退出码：0 通过；1 校验失败（含任一列 bad>0、列数不足 8、映射表枚举非法）；2 文件或参数错误。
 """
 
 import argparse
@@ -15,14 +16,19 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import wecom_paths
+
 ID_RE = re.compile(r"^((AUTH|CT|EC|MSG|TB|CB)-[0-9]{2}|AR)$")
 DOC_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0-9]+)")
 DOC_ID_RE = re.compile(r"^[0-9]{5,6}$")
 DATE_RE = re.compile(r"查阅 ([0-9]{4})-([0-9]{2})-([0-9]{2})")
+PERM_RE = re.compile(r"权限类别：([^；]+)；")
 EXPECTED_ROWS = 21
 EXPECTED_COLS = 8
 MIN_CELL_CHARS = 4
 PATH_COL = 1
+PERM_COL = 2
 DOC_COL = 7
 REQUIRED_COLS = [
     (1, "接口路径"),
@@ -34,39 +40,46 @@ REQUIRED_COLS = [
 ]
 CATEGORIES = ("AUTH", "CT", "EC", "MSG", "TB", "CB", "AR")
 
-PERM_WORDS = ("自建应用", "代开发", "服务商", "存档", "独立应用", "应用身份")
 CFG_WORDS = ("配置", "开启", "加入", "设置", "创建", "开通", "范围", "IP", "权限")
 PII_WORDS = ("个人信息", "userid", "UserID", "external_userid", "ExternalUserID", "会话", "字段", "手机", "邮箱", "部门", "标签", "群", "成员", "tag")
 HOOK_WORDS = ("CRM", "助手", "管家", "网关", "回调", "二期")
 
 
-def path_ok(cell):
+def path_ok(row_id, cell):
     """接口路径栏：cgi/URL/JS-SDK/回调/事件/SDK 形态之一。"""
     return ("/cgi-bin/" in cell) or ("/api/" in cell) or ("JS-SDK" in cell) or ("/wecom/callback" in cell) or ("SDK GetChatData" in cell) or cell.startswith("事件 ")
 
 
-def perm_ok(cell):
-    """权限栏：含自建应用/服务商/代开发/存档等应用类型枚举。"""
-    return cell.startswith("同 ") or any(word in cell for word in PERM_WORDS)
+def perm_ok(row_id, cell):
+    """权限栏：枚举白名单 + 与 wecom_paths 能力归属一致 + 标志词齐全。"""
+    match = PERM_RE.search(cell)
+    if not match:
+        return False
+    value = match.group(1)
+    if value not in wecom_paths.PERM_ENUM:
+        return False
+    meta = wecom_paths.PATHS.get(row_id)
+    if meta is None or value != meta["perm"]:
+        return False
+    return all(token in cell for token in wecom_paths.PERM_TOKENS[value])
 
 
-def freq_ok(cell):
-    """频控栏：必须含具体数字，不允许只写定性描述。"""
-    digits = [ch for ch in cell if ch.isdigit()]
-    return bool(digits) or ("无固定" in cell) or ("事件推送" in cell) or cell.startswith("事件")
+def freq_ok(row_id, cell):
+    """频控栏：必须含具体数字；事件型可写事件推送/无固定。"""
+    return bool([ch for ch in cell if ch.isdigit()]) or ("无固定" in cell) or ("事件推送" in cell) or cell.startswith("事件")
 
 
-def cfg_ok(cell):
+def cfg_ok(row_id, cell):
     """后台配置栏：含配置/开启/加入等动作词或配置对象。"""
     return cell.startswith("同 ") or any(word in cell for word in CFG_WORDS)
 
 
-def pii_ok(cell):
+def pii_ok(row_id, cell):
     """个人信息字段栏：含字段类别词。"""
     return any(word in cell for word in PII_WORDS)
 
 
-def hook_ok(cell):
+def hook_ok(row_id, cell):
     """一期对接点栏：含 CRM/助手/管家等一期模块枚举。"""
     return any(word in cell for word in HOOK_WORDS)
 
@@ -93,12 +106,28 @@ def parse_date(year, month, day):
     return True
 
 
+def meta_problems():
+    """启动时校验 wecom_paths 的 class/perm 字段，非法枚举直接失败。"""
+    problems = []
+    for row_id, meta in wecom_paths.PATHS.items():
+        if not meta.get("class"):
+            problems.append(row_id + " 缺能力归属 class")
+        if meta.get("perm") not in wecom_paths.PERM_ENUM:
+            problems.append(row_id + " 权限枚举非法: " + str(meta.get("perm")))
+    return problems
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="离线校验 6 栏能力清单，不联网")
     parser.add_argument("--root", default=".", help="仓库根目录")
     parser.add_argument("--matrix", default="docs/capability-matrix.md", help="主表路径")
     parser.add_argument("--out", default="docs/checks/offline-verify.txt", help="报告输出路径")
     args = parser.parse_args(argv)
+
+    problems = meta_problems()
+    if problems:
+        sys.stderr.write("[verify_offline] 映射表非法: " + "; ".join(problems) + "\n")
+        return 1
 
     root = Path(args.root)
     matrix = root / args.matrix
@@ -142,11 +171,15 @@ def main(argv=None):
             if len(cells[index]) < MIN_CELL_CHARS:
                 missing += 1
         for index, name, fn in COL_RULES:
-            if not fn(cells[index]):
+            if not fn(row_id, cells[index]):
                 col_bad[name] += 1
                 sys.stderr.write("[verify_offline] 列 " + name + " 格式不合格: " + row_id + "\n")
         path_cell = cells[PATH_COL]
+        perm_cell = cells[PERM_COL]
         doc_cell = cells[DOC_COL]
+        if row_id in wecom_paths.PATHS and wecom_paths.PATHS[row_id].get("class") == "聊天工具栏" and "客户联系" not in perm_cell:
+            col_bad["perm"] += 1
+            sys.stderr.write("[verify_offline] 列 perm 格式不合格: " + row_id + "（聊天工具栏须标客户联系）\n")
         if DOC_RE.search(path_cell):
             path_mix += 1
             sys.stderr.write("[verify_offline] 接口路径栏混入官方文档: " + row_id + "\n")
@@ -185,7 +218,7 @@ def main(argv=None):
     )
 
     summary = (
-        "rows={0} cols={1} missing={2} col_bad={3} doc_link={4} doc_date={5} path_mix={6} dup={7} bad_link={8} bad_date={9} doc_id={10} result={11}"
+        "rows={0} cols={1} missing={2} col_bad={3} doc_link={4} doc_date={5} path_mix={6} dup={7} bad_link={8} bad_date={9} doc_id={10} perm_enum={11} result={12}"
     ).format(
         len(rows),
         EXPECTED_COLS,
@@ -198,11 +231,12 @@ def main(argv=None):
         bad_link,
         bad_date,
         bad_doc_id,
+        len(wecom_paths.PERM_ENUM),
         "PASS" if passed else "FAIL",
     )
 
     lines = [
-        "离线校验（不联网，纯标准库；6 栏逐列断言）",
+        "离线校验（不联网，纯标准库；6 栏逐列断言 + 权限枚举白名单）",
         "数据源: " + args.matrix,
         "行数: " + str(len(rows)),
         "列数异常: " + str(bad_cols),
@@ -218,6 +252,7 @@ def main(argv=None):
         "坏链接: " + str(bad_link),
         "日期异常: " + str(bad_date),
         "文档号异常: " + str(bad_doc_id),
+        "权限枚举白名单: " + "/".join(wecom_paths.PERM_ENUM),
 ])
     for category in CATEGORIES:
         lines.append("分类 " + category + ": " + str(category_count.get(category, 0)) + " 行")
