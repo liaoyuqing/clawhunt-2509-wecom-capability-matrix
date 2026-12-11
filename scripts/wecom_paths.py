@@ -41,6 +41,20 @@ PATHS = {
 
 PERM_ENUM = ("自建", "通讯录", "客户联系", "自建+客户联系", "存档")
 
+# 官方请求方法（GET/POST），浏览器内 JS-SDK 与存档 SDK 为非 HTTP 方法
+METHODS = {
+    "AUTH-01": "GET",
+    "CT-01": "GET", "CT-02": "GET", "CT-03": "GET",
+    "EC-01": "GET", "EC-02": "GET",
+    "EC-03": "POST", "EC-04": "POST", "EC-05": "POST", "EC-06": "POST",
+    "MSG-01": "POST", "MSG-02": "POST", "MSG-03": "POST",
+    "TB-01": "浏览器内（无 HTTP 方法）", "TB-02": "浏览器内（无 HTTP 方法）",
+    "CB-01": "POST", "CB-02": "POST", "CB-03": "POST",
+    "GRP-01": "POST", "GRP-02": "POST",
+    "AR": "SDK（非 HTTP）",
+}
+METHOD_ENUM = ("GET", "POST", "浏览器内（无 HTTP 方法）", "SDK（非 HTTP）")
+
 # 权限枚举到主表权限栏必须出现的标志词（用于 verify_offline 的权限口径校验）
 PERM_TOKENS = {
     "自建": ("自建应用",),
