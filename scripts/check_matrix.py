@@ -3,9 +3,9 @@
 """校验企业微信能力清单的完整性。
 
 检查项：
-1. 每个能力项固定 10 列，其中第 3 至第 8 列为 AC1 要求的 6 栏且非空；
-2. 第 9 列包含 developer.work.weixin.qq.com 的官方文档链接；
-3. 第 10 列为合法查阅日期，且不晚于运行当天；
+1. 每个能力项固定 7 列：编号 + AC1 要求的 6 栏，且 6 栏非空；
+2. 「接口路径」单元格内同时包含 developer.work.weixin.qq.com 官方文档链接与查阅日期；
+3. 查阅日期为合法 YYYY-MM-DD，且不晚于运行当天；
 4. 编号唯一，分类覆盖 AUTH、CT、EC、MSG、TB、CB、AR。
 
 退出码：0 全部通过；1 存在缺失；2 文件或参数错误。
@@ -18,17 +18,18 @@ import sys
 from pathlib import Path
 
 ID_RE = re.compile(r"^[A-Z]{2,4}-[0-9]{2}$")
-URL_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0-9]+)")
-DATE_RE = re.compile(r"^([0-9]{4})-([0-9]{2})-([0-9]{2})$")
+DOC_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0-9]+)")
+DATE_RE = re.compile(r"查阅 ([0-9]{4})-([0-9]{2})-([0-9]{2})")
 SEP_CELL_RE = re.compile(r"^:?-{3,}:?$")
 
+EXPECTED_COLS = 7
 COLUMNS = [
-    (2, "接口路径"),
-    (3, "应用类型与权限"),
-    (4, "调用频率限制"),
-    (5, "管理后台配置"),
-    (6, "个人信息字段"),
-    (7, "一期对接点"),
+    (1, "接口路径"),
+    (2, "应用类型与权限"),
+    (3, "调用频率限制"),
+    (4, "管理后台配置"),
+    (5, "个人信息字段"),
+    (6, "一期对接点"),
 ]
 MIN_CELL_CHARS = 4
 MIN_ROWS = 26
@@ -49,7 +50,7 @@ def is_separator(cells):
 
 
 def parse_date(text):
-    match = DATE_RE.match(text)
+    match = re.match(r"^([0-9]{4})-([0-9]{2})-([0-9]{2})$", text.strip())
     if not match:
         return None
     try:
@@ -80,6 +81,7 @@ def validate(rows, today):
     dup = []
     missing = 0
     no_link = 0
+    no_date = 0
     bad_date = 0
 
     for line_no, cells in rows:
@@ -90,30 +92,34 @@ def validate(rows, today):
             problems.append("编号重复")
         seen.add(item)
 
-        if len(cells) < 10:
-            problems.append("列数不足")
+        if len(cells) != EXPECTED_COLS:
+            problems.append("列数应为 7 列")
         for index, name in COLUMNS:
             cell = cells[index] if index < len(cells) else ""
             if len(cell) < MIN_CELL_CHARS:
                 problems.append("缺少" + name)
                 missing += 1
 
-        doc_cell = cells[8] if len(cells) > 8 else ""
-        if not URL_RE.search(doc_cell):
-            problems.append("缺少官方文档链接")
+        path_cell = cells[1] if len(cells) > 1 else ""
+        if not DOC_RE.search(path_cell):
+            problems.append("接口路径栏缺官方文档链接")
             no_link += 1
-
-        date_cell = cells[9] if len(cells) > 9 else ""
-        parsed = parse_date(date_cell)
-        if parsed is None:
-            problems.append("查阅日期缺失或格式错误")
+        match = DATE_RE.search(path_cell)
+        if not match:
+            problems.append("接口路径栏缺查阅日期")
+            no_date += 1
             bad_date += 1
-        elif parsed > today:
-            problems.append("查阅日期晚于运行当天")
-            bad_date += 1
-        elif parsed < dt.date(2020, 1, 1):
-            problems.append("查阅日期早于 2020-01-01")
-            bad_date += 1
+        else:
+            parsed = parse_date("-".join(match.groups()))
+            if parsed is None:
+                problems.append("查阅日期格式错误")
+                bad_date += 1
+            elif parsed > today:
+                problems.append("查阅日期晚于运行当天")
+                bad_date += 1
+            elif parsed < dt.date(2020, 1, 1):
+                problems.append("查阅日期早于 2020-01-01")
+                bad_date += 1
 
         findings.append((item, problems))
 
@@ -131,6 +137,7 @@ def validate(rows, today):
     failed = (
         missing > 0
         or no_link > 0
+        or no_date > 0
         or bad_date > 0
         or bool(dup)
         or len(rows) < MIN_ROWS
@@ -140,6 +147,7 @@ def validate(rows, today):
         "rows": len(rows),
         "missing": missing,
         "no_link": no_link,
+        "no_date": no_date,
         "bad_date": bad_date,
         "dup": len(dup),
         "counts": counts,
@@ -154,7 +162,7 @@ def render(path, rows, findings, stats, today):
     lines.append("能力清单完整性校验")
     lines.append("文件: " + path.as_posix())
     lines.append("校验日期: " + today.isoformat())
-    lines.append("规则: 每行 10 列；第 3 至第 8 列为 6 栏必填；第 9 列须含官方文档链接；第 10 列为查阅日期")
+    lines.append("规则: 每行 7 列（编号 + 6 栏）；接口路径栏同时含官方文档链接与查阅日期")
     lines.append("")
     for item, problems in findings:
         if problems:
@@ -165,6 +173,7 @@ def render(path, rows, findings, stats, today):
     lines.append("行数: " + str(stats["rows"]))
     lines.append("缺失栏: " + str(stats["missing"]))
     lines.append("缺链接: " + str(stats["no_link"]))
+    lines.append("缺日期: " + str(stats["no_date"]))
     lines.append("日期异常: " + str(stats["bad_date"]))
     lines.append("重复编号: " + str(stats["dup"]))
     lines.append("分类统计: " + " ".join(key + "=" + str(stats["counts"].get(key, 0)) for key in MIN_BY_CATEGORY))
@@ -212,8 +221,8 @@ def main(argv=None):
         body.append("RESULT=" + ("PASS" if not stats["failed"] else "FAIL"))
         stats_path.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
 
-    summary = "[check_matrix] rows={0} missing={1} no_link={2} bad_date={3} dup={4} result={5}".format(
-        stats["rows"], stats["missing"], stats["no_link"], stats["bad_date"], stats["dup"],
+    summary = "[check_matrix] rows={0} missing={1} no_link={2} no_date={3} bad_date={4} dup={5} result={6}".format(
+        stats["rows"], stats["missing"], stats["no_link"], stats["no_date"], stats["bad_date"], stats["dup"],
         "PASS" if not stats["failed"] else "FAIL",
     )
     sys.stdout.write(summary + "\n")
