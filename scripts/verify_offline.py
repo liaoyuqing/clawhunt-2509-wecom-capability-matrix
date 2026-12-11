@@ -31,17 +31,16 @@ DOC_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0
 DOC_ID_RE = re.compile(r"^[0-9]{5,6}$")
 DATE_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 PERM_RE = re.compile(r"权限类别：([^；]+)；")
-EXPECTED_ROWS = 21
-DATA_COLS = 7
-EXPECTED_COLS = 8
+EXPECTED_ROWS = 22
+DATA_COLS = 6
+EXPECTED_COLS = 7
 MIN_CELL_CHARS = 4
 PATH_COL = 1
-METHOD_COL = 2
-PERM_COL = 3
-FREQ_COL = 4
-CFG_COL = 5
-PII_COL = 6
-HOOK_COL = 7
+PERM_COL = 2
+FREQ_COL = 3
+CFG_COL = 4
+PII_COL = 5
+HOOK_COL = 6
 CATEGORY_BY_PREFIX = {
     "AUTH": "AUTH",
     "CT": "CT",
@@ -53,7 +52,7 @@ CATEGORY_BY_PREFIX = {
     "AR": "AR",
 }
 CATEGORIES = ("AUTH", "CT", "EC", "MSG+CB", "GRP", "AR")
-EXPECTED_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 6, "MSG+CB": 8, "GRP": 2, "AR": 1}
+EXPECTED_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 7, "MSG+CB": 8, "GRP": 2, "AR": 1}
 
 CFG_WORDS = ("配置", "开启", "加入", "设置", "创建", "开通", "范围", "IP", "权限")
 PII_WORDS = ("个人信息", "字段", "userid", "UserID", "external_userid", "ExternalUserID", "会话", "手机", "邮箱", "部门", "标签", "群", "成员", "tag", "entry")
@@ -123,13 +122,7 @@ def hook_ok(id_value, cell):
     return BARE_HOOK_RE.search(cell) is None
 
 
-def method_ok(id_value, cell):
-    """方法列：必须在官方方法枚举内，且与编号映射一致。"""
-    return cell in wecom_paths.METHOD_ENUM and cell == wecom_paths.METHODS.get(id_value)
-
-
 COL_RULES = [
-    (METHOD_COL, "method", method_ok),
     (PATH_COL, "path", path_ok),
     (PERM_COL, "perm", perm_ok),
     (FREQ_COL, "freq", freq_ok),
@@ -163,7 +156,7 @@ def meta_problems():
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="离线校验 8 列（编号 + 7 个数据列，含方法）能力清单与独立链接表，不联网")
+    parser = argparse.ArgumentParser(description="离线校验 7 列（编号 + 6 个数据列）能力清单与独立链接表，不联网")
     parser.add_argument("--root", default=".", help="仓库根目录")
     parser.add_argument("--matrix", default="docs/capability-matrix.md", help="主表路径")
     parser.add_argument("--out", default="docs/checks/offline-verify.txt", help="报告输出路径")
@@ -227,7 +220,7 @@ def main(argv=None):
             grp_bad += 1
             sys.stderr.write("[verify_offline] 未知 GRP 编号: " + id_value + "\n")
         if len(cells) != EXPECTED_COLS:
-            sys.stderr.write("[verify_offline] 列数不是 8: " + id_value + " 实为 " + str(len(cells)) + "\n")
+            sys.stderr.write("[verify_offline] 列数不是 7: " + id_value + " 实为 " + str(len(cells)) + "\n")
             continue
         meta = wecom_paths.PATHS.get(id_value)
         if meta and meta["name"] not in cells[0]:
@@ -358,7 +351,7 @@ def main(argv=None):
     )
 
     lines = [
-        "离线校验（不联网，纯标准库；主表 8 列 = 编号 + 7 个数据列（含方法），逐列断言 + 独立链接表覆盖断言）",
+        "离线校验（不联网，纯标准库；主表 7 列 = 编号 + 6 个数据列，逐列断言 + 独立链接表覆盖断言）",
         "数据源: " + args.matrix,
         "主表行数: " + str(len(rows)),
         "主表列数异常: " + str(bad_cols),

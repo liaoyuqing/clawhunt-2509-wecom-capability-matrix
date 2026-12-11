@@ -26,6 +26,7 @@ PATHS = {
     "EC-04": {"name": "添加企业标签", "doc": "92117", "token": "add_corp_tag", "class": "客户联系", "perm": "自建+客户联系"},
     "EC-05": {"name": "编辑企业标签", "doc": "92117", "token": "edit_corp_tag", "class": "客户联系", "perm": "自建+客户联系"},
     "EC-06": {"name": "删除企业标签", "doc": "92117", "token": "del_corp_tag", "class": "客户联系", "perm": "自建+客户联系"},
+    "EC-07": {"name": "给客户打标签", "doc": "92118", "token": "mark_tag", "class": "客户联系", "perm": "自建+客户联系"},
     "GRP-01": {"name": "获取客户群列表", "doc": "92120", "token": "groupchat/list", "class": "客户群", "perm": "自建+客户联系"},
     "GRP-02": {"name": "获取客户群详情", "doc": "92122", "token": "groupchat/get", "class": "客户群", "perm": "自建+客户联系"},
     "MSG-01": {"name": "发送应用消息", "doc": "90236", "token": "message/send", "class": "消息与回调", "perm": "自建"},

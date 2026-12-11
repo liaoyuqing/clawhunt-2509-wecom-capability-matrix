@@ -3,8 +3,8 @@
 """校验企业微信能力清单的完整性。
 
 检查项：
-1. 主表每个能力项固定 8 列：能力名 + 7 个数据列（接口路径、方法、所需权限、调用频率限制、
-   管理后台配置、个人信息字段、对接点），数据列均不得为空，方法按官方枚举，字段与对接点不得合并；
+1. 主表每个能力项固定 7 列：能力名 + 6 个数据列（接口路径、所需权限、调用频率限制、
+   管理后台配置、个人信息字段、对接点），数据列均不得为空，字段与对接点不得合并；
 2. 官方文档链接与抓取日期在独立的链接表（编号/官方文档链接/抓取日期）：每行都必须有
    https 链接与合法日期，21 行与主表编号一一对应，无重复、无遗漏、无多余；
 3. 接口路径栏不得混排官方文档链接与日期；
@@ -28,22 +28,21 @@ DOC_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0
 DATE_CELL_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 SEP_CELL_RE = re.compile(r"^:?-{3,}:?$")
 
-DATA_COLS = 7
-EXPECTED_COLS = 8
+DATA_COLS = 6
+EXPECTED_COLS = 7
 COLUMNS = [
     (0, "能力名"),
     (1, "接口路径"),
-    (2, "方法"),
-    (3, "所需权限"),
-    (4, "调用频率限制"),
-    (5, "管理后台配置"),
-    (6, "个人信息字段"),
-    (7, "对接点"),
+    (2, "所需权限"),
+    (3, "调用频率限制"),
+    (4, "管理后台配置"),
+    (5, "个人信息字段"),
+    (6, "对接点"),
 ]
 MIN_CELL_CHARS = 4
-MIN_ROWS = 21
+MIN_ROWS = 22
 CATEGORY_BY_PREFIX = {"AUTH": "AUTH", "CT": "CT", "EC": "EC", "MSG": "MSG+CB", "TB": "MSG+CB", "CB": "MSG+CB", "GRP": "GRP", "AR": "AR"}
-MIN_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 6, "MSG+CB": 8, "GRP": 2, "AR": 1}
+MIN_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 7, "MSG+CB": 8, "GRP": 2, "AR": 1}
 AR_PII_ANCHORS = ("员工：", "外部：", "内容：", "敏感词", "员工个人知情同意")
 AR_SDK_ANCHORS = ("GetChatData", "DecryptData", "SDK")
 
@@ -112,7 +111,6 @@ def validate(rows, links, today):
     grp_bad = 0
     ec_group_bad = 0
     ar_sdk_bad = 0
-    method_bad = 0
 
     for line_no, cells in rows:
         item = row_id(cells[0])
@@ -123,27 +121,26 @@ def validate(rows, links, today):
         seen.add(item)
 
         if len(cells) != EXPECTED_COLS:
-            problems.append("列数应为 8 列（编号 + 7 个数据列），实为 " + str(len(cells)))
+            problems.append("列数应为 7 列（编号 + 6 个数据列），实为 " + str(len(cells)))
             bad_cols += 1
         for index, name in COLUMNS:
             cell = cells[index] if index < len(cells) else ""
-            need = 3 if name == "方法" else MIN_CELL_CHARS
-            if len(cell) < need:
+            if len(cell) < MIN_CELL_CHARS:
                 problems.append("缺少" + name)
                 missing += 1
-        if item == "AR" and len(cells) > 6 and not all(anchor in cells[6] for anchor in AR_PII_ANCHORS):
+        if item == "AR" and len(cells) > 5 and not all(anchor in cells[5] for anchor in AR_PII_ANCHORS):
             problems.append("AR 个人信息字段须按员工/外部/内容拆类并含员工个人知情同意")
             ar_bad += 1
         if item == "AR" and len(cells) > 1 and not all(anchor in cells[1] for anchor in AR_SDK_ANCHORS):
             problems.append("AR 接口路径须写 SDK GetChatData/DecryptData 机制")
             ar_sdk_bad += 1
-        if item not in wecom_paths.PII_EXEMPT and len(cells) > 6 and not any(word in cells[6] for word in wecom_paths.PII_SENSITIVE):
+        if item not in wecom_paths.PII_EXEMPT and len(cells) > 5 and not any(word in cells[5] for word in wecom_paths.PII_SENSITIVE):
             problems.append("个人信息字段只有标识，缺真实敏感字段")
             pii_thin += 1
-        if item in wecom_paths.PII_REQUIRED and len(cells) > 6 and not all(word in cells[6] for word in wecom_paths.PII_REQUIRED[item]):
+        if item in wecom_paths.PII_REQUIRED and len(cells) > 5 and not all(word in cells[5] for word in wecom_paths.PII_REQUIRED[item]):
             problems.append("个人信息字段缺必含敏感字段: " + "/".join(wecom_paths.PII_REQUIRED[item]))
             pii_thin += 1
-        if len(cells) == EXPECTED_COLS and (cells[6] == cells[7] or "对接点" in cells[6] or "个人信息字段" in cells[7]):
+        if len(cells) == EXPECTED_COLS and (cells[5] == cells[6] or "对接点" in cells[5] or "个人信息字段" in cells[6]):
             problems.append("个人信息字段与对接点不得同列或合并")
             merged += 1
 
@@ -157,9 +154,6 @@ def validate(rows, links, today):
         if item.startswith("GRP-") and item not in ("GRP-01", "GRP-02"):
             problems.append("未知 GRP 编号")
             grp_bad += 1
-        if len(cells) == EXPECTED_COLS and (cells[2] not in wecom_paths.METHOD_ENUM or cells[2] != wecom_paths.METHODS.get(item)):
-            problems.append("方法列须为官方 GET/POST/非 HTTP 枚举")
-            method_bad += 1
         findings.append((item, problems))
 
     link_seen = {}
@@ -236,7 +230,6 @@ def validate(rows, links, today):
         or grp_bad > 0
         or ec_group_bad > 0
         or ar_sdk_bad > 0
-        or method_bad > 0
     )
     stats = {
         "rows": len(matrix_ids),
@@ -258,7 +251,6 @@ def validate(rows, links, today):
         "grp_bad": grp_bad,
         "ec_group_bad": ec_group_bad,
         "ar_sdk_bad": ar_sdk_bad,
-        "method_bad": method_bad,
         "failed": failed,
     }
     return findings, stats
@@ -269,7 +261,7 @@ def render(path, findings, stats, today):
     lines.append("能力清单完整性校验")
     lines.append("文件: " + path.as_posix())
     lines.append("校验日期: " + today.isoformat())
-    lines.append("规则: 主表每行 8 列（能力名 + 7 个数据列：接口路径/方法/所需权限/频率限制/后台配置/个人信息字段/对接点）；字段与对接点不得合并；官方文档链接与抓取日期在独立链接表；接口路径栏不混排链接")
+    lines.append("规则: 主表每行 7 列（能力名 + 6 个数据列：接口路径/所需权限/频率限制/后台配置/个人信息字段/对接点）；字段与对接点不得合并；官方文档链接与抓取日期在独立链接表；接口路径栏不混排链接")
     lines.append("")
     for item, problems in findings:
         if problems:
@@ -296,7 +288,6 @@ def render(path, findings, stats, today):
     lines.append("GRP 异常: " + str(stats["grp_bad"]))
     lines.append("EC 群接口残留: " + str(stats["ec_group_bad"]))
     lines.append("AR 缺 SDK 机制: " + str(stats["ar_sdk_bad"]))
-    lines.append("方法列错误: " + str(stats["method_bad"]))
     if stats["coverage"]:
         lines.append("覆盖不足: " + " ".join(stats["coverage"]))
     lines.append("结果: " + ("PASS" if not stats["failed"] else "FAIL"))
@@ -339,8 +330,7 @@ def main(argv=None):
         for key in MIN_BY_CATEGORY:
             body.append(key + "=" + str(stats["counts"].get(key, 0)))
         body.append("COLS=" + str(stats["cols"]))
-        body.append("DATA_COLS=7")
-        body.append("METHOD_BAD=" + str(stats["method_bad"]))
+        body.append("DATA_COLS=6")
         body.append("CATEGORIES=6")
         body.append("GRP=" + str(stats["counts"].get("GRP", 0)))
         body.append("EC_GROUP=" + str(stats["ec_group_bad"]))
@@ -349,10 +339,10 @@ def main(argv=None):
         body.append("RESULT=" + ("PASS" if not stats["failed"] else "FAIL"))
         stats_path.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
 
-    summary = "[check_matrix] rows={0} cols={1} data_cols=7 bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} merged={11} ar_bad={12} pii_thin={13} cat6=6 grp={14} ec_group={15} ar_sdk={16} method_bad={17} result={18}".format(
+    summary = "[check_matrix] rows={0} cols={1} data_cols=6 bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} merged={11} ar_bad={12} pii_thin={13} cat6=6 grp={14} ec_group={15} ar_sdk={16} result={17}".format(
         stats["rows"], stats["cols"], stats["bad_cols"], stats["missing"], stats["path_mix"], stats["path_mismatch"],
         stats["link_rows"], stats["link_missing"], stats["link_extra"], stats["bad_date"], stats["dup"], stats["merged"], stats["ar_bad"], stats["pii_thin"],
-        stats["counts"].get("GRP", 0), stats["ec_group_bad"], stats["ar_sdk_bad"], stats["method_bad"],
+        stats["counts"].get("GRP", 0), stats["ec_group_bad"], stats["ar_sdk_bad"],
         "PASS" if not stats["failed"] else "FAIL",
     )
     sys.stdout.write(summary + "\n")

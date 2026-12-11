@@ -8,15 +8,15 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| docs/capability-matrix.md | 能力主表，6 张分类表共 21 个能力项（20 项能力 + 1 个会话存档专项），每项为能力名 + 7 个数据列（接口路径、方法、所需权限、调用频率限制、管理后台配置、个人信息字段、对接点）；官方文档链接与抓取日期不占主表列，集中放在文末独立表（编号/官方文档链接/抓取日期） |
+| docs/capability-matrix.md | 能力主表，6 张分类表共 22 个能力项（21 项能力 + 1 个会话存档专项），每项为能力名 + 6 个数据列（接口路径、所需权限、调用频率限制、管理后台配置、个人信息字段、对接点）；官方文档链接与抓取日期不占主表列，集中放在文末独立表（编号/官方文档链接/抓取日期） |
 | docs/session-archive.md | 会话内容存档专项说明：开通前提、员工告知与同意、合规风险、纳入判定 |
 | docs/phase2-scope.md | 二期首批接入范围建议：优先级、理由、不纳入项、相对排期、验收与回滚 |
 | docs/stub-contract.md | 接口桩与联调契约：桩端点映射、响应约定、异常场景 |
 | docs/preview-auth.md | 侧边栏预览鉴权：无状态签名 token、环境密钥、preview_nonce 原子消费、多 worker 一致性与失败返回 |
-| scripts/check_matrix.py | 清单完整性校验：主表 8 列（编号 + 7 个数据列）齐全且列数严格为 8、字段与对接点不得合并、独立链接表每行都有 https 链接与合法日期、链接表编号与主表一一对应（缺行/多行都报错）、编号唯一，并按 scripts/wecom_paths.py 的映射校验「文档 id ↔ 接口语义」是否错配（错配即 exit 1） |
+| scripts/check_matrix.py | 清单完整性校验：主表 7 列（编号 + 6 个数据列）齐全且列数严格为 7、字段与对接点不得合并、独立链接表每行都有 https 链接与合法日期、链接表编号与主表一一对应（缺行/多行都报错）、编号唯一，并按 scripts/wecom_paths.py 的映射校验「文档 id ↔ 接口语义」是否错配（错配即 exit 1） |
 | scripts/wecom_paths.py | 接口编号 → 接口语义 → 官方文档 path id → 页内端点特征串 的静态映射表，是链接审计的单一事实源 |
 | scripts/check_links.py | 官方文档链接检查：默认联网记录 HTTP 状态码、页面标题与抓取时间（docs/checks/links.txt、docs/checks/check-links.txt），加 --offline 只做格式与去重校验 |
-| scripts/verify_offline.py | 纯离线一致性校验（不联网）：21 行、每行严格 8 列（编号 + 7 个数据列）、编号唯一；7 个数据列逐列断言非空与格式（col_path/col_method/col_perm/col_freq/col_cfg/col_pii/col_hook 七行 ok/bad 统计，任一 bad>0 即 exit 1）；按 ID 前缀归并为 AUTH/CT/EC/MSG+CB/GRP/AR 六类并断言精确行数（EC 6 行、MSG+TB+CB 8 行、GRP 2 行），EC 行路径出现 groupchat 即 ec_group_bad、GRP 编号未知即 grp_bad；独立链接表逐行断言 https 链接 + 抓取日期 + 文档号 5–6 位、21 行与主表编号一一对应（link_cover=21/21）；接口路径栏不混排链接与日期，JS-SDK 项必须写出 ww.* 方法名，不接受泛指的「JS-SDK」；个人信息字段列除 AUTH-01/TB-01 外必须含真实敏感字段，只写 external_userid/chat_id 等标识即 pii_thin>0、exit 1，EC-02 必含 mobile、CB-02 必含姓名/部门、AR 必含语音/文件/图片/敏感词，且接口路径须含 SDK/GetChatData/DecryptData |
+| scripts/verify_offline.py | 纯离线一致性校验（不联网）：22 行、每行严格 7 列（编号 + 6 个数据列）、编号唯一；6 个数据列逐列断言非空与格式（col_path/col_perm/col_freq/col_cfg/col_pii/col_hook 六行 ok/bad 统计，任一 bad>0 即 exit 1）；按 ID 前缀归并为 AUTH/CT/EC/MSG+CB/GRP/AR 六类并断言精确行数（EC 7 行、MSG+TB+CB 8 行、GRP 2 行），EC 行路径出现 groupchat 即 ec_group_bad、GRP 编号未知即 grp_bad；独立链接表逐行断言 https 链接 + 抓取日期 + 文档号 5–6 位、22 行与主表编号一一对应（link_cover=22/22）；接口路径栏不混排链接与日期，JS-SDK 项必须写出 ww.* 方法名，不接受泛指的「JS-SDK」；个人信息字段列除 AUTH-01/TB-01 外必须含真实敏感字段，只写 external_userid/chat_id 等标识即 pii_thin>0、exit 1，EC-02 必含 mobile、CB-02 必含姓名/部门、AR 必含语音/文件/图片/敏感词，且接口路径须含 SDK/GetChatData/DecryptData |
 | scripts/constant_path_lookup.py | 侧边栏取数的恒定路径参考实现：入参白名单（字符串、1–64 字符、可打印 ASCII 0x21–0x7E），非法输入直接 400 且不查库（只写 reason + request_id 告警，不记原值）；合法输入走单一参数化查询 + 定长 404，原值绑参，不做归一化、折叠、裁剪或填充 |
 | scripts/check_constant_path.py | 恒定路径自测：内存 sqlite3 + 语句记录器，断言四类合法输入（不存在/越权 org/越权 site/软删除）各执行 1 条相同 SQL、3 个参数、404 响应体逐字相同（69 字节）；12 类非法输入全部 400 且零查询、告警 12 条；6 组碰撞反例在旧归一化下本会撞成同 key，本实现全部 400，另有 9 个真实键变体同样 400、真实键仍 404 |
 | scripts/check_fixtures.py | 接口桩样例校验：JSON 合法性、必需字段、个人信息模式扫描 |
@@ -114,13 +114,13 @@ python scripts/check_constant_path.py
 
 ## 本次校验结果
 
-- 清单：主表 21 行、每行 8 列（bad_cols=0），链接表 21 行、缺编号 0、多编号 0、日期异常 0、重复编号 0，结果 PASS（docs/checks/matrix-check.txt、docs/checks/row-count.txt）
-- 对接点命名：21 行「一期对接点」栏均用工单原名（CRM 联系人 / 员工 AI 助手 / 管家 / 资源对接 / 商机流转 / 知识库与 SOP 工作台），不使用缩写；verify_offline.py 的 hook 规则只认全名，出现裸「CRM」「助手」即 bad>0、exit 1
-- 离线一致性：主表 21 行、cols=8（数据列 7）、7 个数据列缺失 0、逐列格式不合格 0（col_path/col_method/col_perm/col_freq/col_cfg/col_pii/col_hook 均 ok=21 bad=0，权限枚举白名单 5 类 perm_enum=5）、链接表 21 行、缺链接 0、坏链接 0、重复 0、日期异常 0、doc id 错配 0、覆盖 21/21、路径栏混排 0、重复编号 0、配置栏缺企业可信IP 0（cfg_ip=0）、PII 仅标识/缺必含敏感字段 0（pii_thin=0）、AR 缺 SDK 机制 0（ar_sdk=0），结果 PASS（docs/checks/offline-verify.txt）
+- 清单：主表 22 行、每行 7 列（bad_cols=0），链接表 22 行、缺编号 0、多编号 0、日期异常 0、重复编号 0，结果 PASS（docs/checks/matrix-check.txt、docs/checks/row-count.txt）
+- 对接点命名：22 行「一期对接点」栏均用工单原名（CRM 联系人 / 员工 AI 助手 / 管家 / 资源对接 / 商机流转 / 知识库与 SOP 工作台），不使用缩写；verify_offline.py 的 hook 规则只认全名，出现裸「CRM」「助手」即 bad>0、exit 1
+- 离线一致性：主表 22 行、cols=7（数据列 6）、6 个数据列缺失 0、逐列格式不合格 0（col_path/col_perm/col_freq/col_cfg/col_pii/col_hook 均 ok=22 bad=0，权限枚举白名单 5 类 perm_enum=5）、链接表 22 行、缺链接 0、坏链接 0、重复 0、日期异常 0、doc id 错配 0、覆盖 22/22、路径栏混排 0、重复编号 0、配置栏缺企业可信IP 0（cfg_ip=0）、PII 仅标识/缺必含敏感字段 0（pii_thin=0）、AR 缺 SDK 机制 0（ar_sdk=0），结果 PASS（docs/checks/offline-verify.txt）
 - 链接格式离线：23 条去重链接格式全部合法，结果 PASS（docs/checks/links-offline.txt）
 - 链接：23 条官方文档链接全部返回 200，结果 PASS（docs/checks/links.txt；逐条状态与抓取时间见 docs/checks/check-links.txt）
 - 接口桩：8 个样例文件全部通过 JSON 与个人信息模式检查，结果 PASS（docs/checks/fixtures-check.txt）
-- 文档链接审计：21 行逐条实测页面标题与接口语义全部一致，path id 与 scripts/wecom_paths.py 映射全部匹配，结果 PASS（docs/checks/link-audit.txt）
+- 文档链接审计：22 行逐条实测页面标题与接口语义全部一致，path id 与 scripts/wecom_paths.py 映射全部匹配，结果 PASS（docs/checks/link-audit.txt）
 - 恒定路径：四类合法输入（不存在/越权 org/越权 site/软删除）各执行 1 条相同 SQL、3 个参数、404 响应体逐字相同（69 字节）；12 类非法输入全部 400、零条 SQL、告警 12 条且不含原值；6 组碰撞反例与 9 个真实键变体全部 400、真实键仍 404，结果 PASS（docs/checks/constant-path.txt，python scripts/check_constant_path.py 退出码 0）
 
 ## 正文只含命令与输出
@@ -133,7 +133,7 @@ python scripts/check_constant_path.py
 
 ## 如何扩展清单
 
-1. 在 docs/capability-matrix.md 对应分类表的末尾追加一行，固定 8 列：能力名（编号 + 能力全名）、接口路径、方法、所需权限、调用频率限制、管理后台配置、个人信息字段、对接点；同时在第 7 节独立链接表追加同一编号的一行（编号、官方文档链接、抓取日期）。
+1. 在 docs/capability-matrix.md 对应分类表的末尾追加一行，固定 7 列：能力名（编号 + 能力全名）、接口路径、所需权限、调用频率限制、管理后台配置、个人信息字段、对接点；同时在第 7 节独立链接表追加同一编号的一行（编号、官方文档链接、抓取日期）。
 2. 编号规则为「分类前缀-两位序号」，现有前缀为 AUTH、CT、EC、MSG、TB、CB、GRP、AR，序号在分类内递增且不重复；GRP 为独立“客户群”类，不得并入 EC，EC 行也不得出现 groupchat 路径。权限栏须以「权限类别：<枚举>；」开头，枚举取自 scripts/wecom_paths.py 的 PERM_ENUM（自建/通讯录/客户联系/自建+客户联系/存档）；聊天工具栏（TB-01、TB-02）归入消息与回调类，权限写「自建+客户联系」并含「客户联系」标志词，verify_offline.py 会拒绝其他写法。
 3. 接口路径必须是官方文档中真实存在的 cgi 路径或客户端 JS-SDK 方法；没有服务端 cgi 的项写成「企业微信侧端点 + 本系统服务端对接点」两段式，并注明哪一侧是 HTTP 端点。
 4. 链接只写在第 7 节独立链接表：每行必须是 developer.work.weixin.qq.com/document/path/ 下的具体文档 ID 加「抓取日期」（YYYY-MM-DD，不能晚于运行当天），主表与路径栏都不得混排链接与日期。新增或修改行时先核对 scripts/wecom_paths.py 中该编号的映射，check_matrix.py 会比对「文档 id ↔ 接口语义 ↔ 页内端点特征」，不符即 exit 1。
