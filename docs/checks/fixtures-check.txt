@@ -1,0 +1,15 @@
+接口桩样例数据校验
+目录: stubs/fixtures
+文件数: 8
+
+[PASS] callback_event.json
+[PASS] department_list.json
+[PASS] externalcontact_get.json
+[PASS] externalcontact_list.json
+[PASS] gettoken.json
+[PASS] groupchat_list.json
+[PASS] message_send.json
+[PASS] user_list.json
+
+合计: 8 个，通过 8 个，失败 0 个
+结果: PASS

@@ -1,0 +1,11 @@
+{
+  "ToUserName": "corpstub",
+  "FromUserName": "sys",
+  "CreateTime": 1700000000,
+  "MsgType": "event",
+  "Event": "change_external_contact",
+  "ChangeType": "add_external_contact",
+  "UserID": "stub.zhang",
+  "ExternalUserID": "wmSTUB0001",
+  "State": "stub-state"
+}

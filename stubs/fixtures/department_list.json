@@ -1,0 +1,22 @@
+{
+  "errcode": 0,
+  "errmsg": "ok",
+  "department": [
+    {
+      "id": 1,
+      "name": "示例事业部",
+      "name_en": "Demo BU",
+      "parentid": 0,
+      "order": 1,
+      "department_leader": "stub.manager"
+    },
+    {
+      "id": 2,
+      "name": "客户成功组",
+      "name_en": "CS Team",
+      "parentid": 1,
+      "order": 2,
+      "department_leader": "stub.lead"
+    }
+  ]
+}

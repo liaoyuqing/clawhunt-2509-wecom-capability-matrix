@@ -1,0 +1,113 @@
+# 企业微信接入预研：能力与合规清单
+
+本仓库是「企业微信接入预研」的调研交付物，面向 CRM 联系人、员工 AI 助手、管家三条业务线，回答三个问题：企业微信能提供哪些接口能力、每项能力的权限与频控边界在哪里、二期首批应该接入哪些。
+
+仓库只包含文档、接口桩样例与校验脚本，不包含任何后端服务，不发起真实调用，不含真实客户数据。
+
+## 交付物
+
+| 文件 | 内容 |
+| --- | --- |
+| docs/capability-matrix.md | 能力主表，7 张分类表共 22 个能力项，每项 10 列（含 6 个必填栏、官方文档链接、查阅日期） |
+| docs/session-archive.md | 会话内容存档专项说明：开通前提、员工告知与同意、合规风险、纳入判定 |
+| docs/phase2-scope.md | 二期首批接入范围建议：优先级、理由、不纳入项、相对排期、验收与回滚 |
+| docs/stub-contract.md | 接口桩与联调契约：桩端点映射、响应约定、异常场景 |
+| scripts/check_matrix.py | 清单完整性校验：6 栏齐全、链接存在、日期合法、编号唯一 |
+| scripts/check_links.py | 官方文档链接可达性检查，输出 HTTP 状态码与页面标题 |
+| scripts/check_fixtures.py | 接口桩样例校验：JSON 合法性、必需字段、个人信息模式扫描 |
+| docs/checks/ | 校验证据：清单校验报告、行数统计、链接状态、样例校验报告 |
+
+## 目录结构
+
+```text
+.
+├── README.md
+├── docs
+│   ├── capability-matrix.md
+│   ├── session-archive.md
+│   ├── phase2-scope.md
+│   ├── stub-contract.md
+│   └── checks
+│       ├── matrix-check.txt
+│       ├── row-count.txt
+│       ├── links.txt
+│       └── fixtures-check.txt
+├── scripts
+│   ├── check_matrix.py
+│   ├── check_links.py
+│   └── check_fixtures.py
+└── stubs
+    └── fixtures
+        ├── gettoken.json
+        ├── department_list.json
+        ├── user_list.json
+        ├── externalcontact_list.json
+        ├── externalcontact_get.json
+        ├── groupchat_list.json
+        ├── message_send.json
+        └── callback_event.json
+```
+
+## 环境要求
+
+- Python 3.8 及以上，仅使用标准库，无需安装第三方依赖。
+- 运行链接检查需要能访问 developer.work.weixin.qq.com。
+- 在仓库根目录执行以下命令。
+
+## 运行校验
+
+清单完整性（离线可跑）：
+
+```bash
+python scripts/check_matrix.py --file docs/capability-matrix.md --out docs/checks/matrix-check.txt --stats docs/checks/row-count.txt
+```
+
+链接可达性（需要网络）：
+
+```bash
+python scripts/check_links.py --root . --out docs/checks/links.txt
+```
+
+接口桩样例校验：
+
+```bash
+python scripts/check_fixtures.py --dir stubs/fixtures --out docs/checks/fixtures-check.txt
+```
+
+三个脚本均以退出码表示结果：0 通过，1 存在问题，2 输入或参数错误。CI 中直接串联即可，任一失败会中断后续步骤。
+
+## 本次校验结果
+
+- 清单：22 行，6 栏缺失 0，缺链接 0，日期异常 0，重复编号 0，结果 PASS（docs/checks/matrix-check.txt、docs/checks/row-count.txt）
+- 链接：23 条官方文档链接全部返回 200，结果 PASS（docs/checks/links.txt）
+- 接口桩：8 个样例文件全部通过 JSON 与个人信息模式检查，结果 PASS（docs/checks/fixtures-check.txt）
+
+## 如何扩展清单
+
+1. 在 docs/capability-matrix.md 对应分类表的末尾追加一行，列顺序保持不变：编号、能力项、接口路径、应用类型与权限、调用频率限制、管理后台配置、个人信息字段、一期对接点、官方文档、查阅日期。
+2. 编号规则为「分类前缀-两位序号」，现有前缀为 AUTH、CT、EC、MSG、TB、CB、AR，序号在分类内递增且不重复。
+3. 接口路径必须是官方文档中真实存在的 cgi 路径或客户端 JS-SDK 方法；客户端能力在路径列注明无服务端路径。
+4. 第 9 列至少包含一个 developer.work.weixin.qq.com/document/path/ 链接；第 10 列填写实际查阅日期，格式为 YYYY-MM-DD，且不能晚于运行当天。
+5. 6 个必填栏每栏不少于 4 个字符，需要写明具体限制而不是「按官方要求」这类空话。
+6. 修改后重新运行三个脚本，并把新的输出提交到 docs/checks。
+
+新增接口桩时，在 stubs/fixtures 下按现有命名新增 JSON 文件，顶层包含 errcode 或 Event 字段，不使用真实手机号、邮箱、身份证号，然后在 docs/stub-contract.md 的映射表补一行。
+
+## 数据与合规声明
+
+- 文档中的客户、成员、部门、群 ID 全部为虚构样例，统一使用 STUB 标识与代称。
+- 仓库不含任何密钥、令牌、企业 ID 或回调密钥，环境变量只约定名称，不提供值。
+- 未对企业微信发起任何业务调用；链接检查仅访问公开文档页面。
+- 会话内容存档部分为合规评估材料，不构成法律意见，落地前需由客户法务确认。
+
+## 已知边界
+
+- 频控阈值与字段清单以查阅日期当天的官方文档为准，平台调整后需重新核对并更新查阅日期。
+- 会话存档仅拉取最近 5 天数据，单次不超过 1000 条，不适合做长期全量归档。
+- 通讯录敏感字段自 2022-06-20 起默认不返回，需成员授权，历史项目若依赖手机号需提前改造。
+
+## 维护
+
+- 清单版本：v1.0
+- 取证日期：2026-12-11
+- 建议每季度复核一次官方文档并更新查阅日期与链接状态。

@@ -1,0 +1,28 @@
+{
+  "errcode": 0,
+  "errmsg": "ok",
+  "external_contact": {
+    "external_userid": "wmSTUB0001",
+    "name": "客户乙",
+    "type": 1,
+    "gender": 0,
+    "corp_name": "示例客户公司",
+    "position": "采购负责人"
+  },
+  "follow_user": [
+    {
+      "userid": "stub.zhang",
+      "remark": "华东区客户",
+      "description": "二期试点",
+      "createtime": 1700000000,
+      "tags": [
+        {
+          "group_name": "行业",
+          "tag_name": "制造"
+        }
+      ],
+      "add_way": 1,
+      "oper_userid": "stub.zhang"
+    }
+  ]
+}

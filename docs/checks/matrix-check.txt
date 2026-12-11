@@ -1,0 +1,35 @@
+能力清单完整性校验
+文件: docs/capability-matrix.md
+校验日期: 2026-12-11
+规则: 每行 10 列；第 3 至第 8 列为 6 栏必填；第 9 列须含官方文档链接；第 10 列为查阅日期
+
+[PASS] AUTH-01
+[PASS] CT-01
+[PASS] CT-02
+[PASS] CT-03
+[PASS] EC-01
+[PASS] EC-02
+[PASS] EC-03
+[PASS] EC-04
+[PASS] EC-05
+[PASS] MSG-01
+[PASS] MSG-02
+[PASS] MSG-03
+[PASS] TB-01
+[PASS] TB-02
+[PASS] CB-01
+[PASS] CB-02
+[PASS] CB-03
+[PASS] AR-01
+[PASS] AR-02
+[PASS] AR-03
+[PASS] AR-04
+[PASS] AR-05
+
+行数: 22
+缺失栏: 0
+缺链接: 0
+日期异常: 0
+重复编号: 0
+分类统计: AUTH=1 CT=3 EC=5 MSG=3 TB=2 CB=3 AR=5
+结果: PASS
