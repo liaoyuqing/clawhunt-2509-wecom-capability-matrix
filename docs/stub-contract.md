@@ -46,9 +46,9 @@
 - 运行结果写入 docs/checks/fixtures-check.txt。
 - 新增 fixture 时保持命名与上表一致，并在本文件补一行映射。
 
-## 6. 侧边栏取数与 404 约定
+## 6. 侧边栏取数与 400/404 约定
 
 - 侧边栏摘要接口 `GET /api/crm/contacts/{external_userid}` 不接受请求参数指定 org，调用方身份取自本系统会话。
-- 不存在 / 越权（org、site 不匹配）/ 已软删除一律返回同一个 404，响应体为定长 JSON：`{"error":"not_found","request_id":"<32 位固定长度>"}`。
-- 实现为恒定路径查询（参考实现 scripts/constant_path_lookup.py:22-53）：先归一化 external_userid（空值、非字符串、超长、含不可打印字符一律替换为定长占位值），再以绑参方式执行同一条 SQL（`SELECT id FROM external_contact WHERE org_id = ? AND site_id = ? AND external_userid = ? AND deleted_at IS NULL LIMIT 1`），命中与否都不提前返回、都执行同一条语句并丢弃结果；不伪造 `SELECT 1 ... WHERE id = ''` 之类的补齐查询。
-- 自测 scripts/check_constant_path.py:44-82 用内存 sqlite3 与语句记录器，断言不存在/空值/超长/越权/软删除五类输入各只执行 1 条相同 SQL（3 个参数）、响应体逐字相同且长度固定；`python scripts/check_constant_path.py` 退出码 0 表示通过。
+- 入参先做白名单校验（scripts/constant_path_lookup.py 的 check_external_userid）：必须是字符串、长度 1–64、每个字符都落在可打印 ASCII 范围 0x21–0x7E。不满足即判为非法输入，直接返回 400 与定长响应体 `{"error":"invalid_argument","request_id":"<32 位固定长度>"}`，不查库；告警只记 reason 与 request_id，不记原值。全程不做归一化、折叠、裁剪、补空白或定长填充——不可打印字符不会被「洗掉」，全角字符不会被 NFKC 折成半角，首尾空白不会被抹平，因此不存在把不同 external_userid 映射到同一 key 的可能。
+- 合法输入进入恒定路径查询：不存在 / 越权（org、site 不匹配）/ 已软删除一律返回同一个 404，响应体为定长 JSON `{"error":"not_found","request_id":"<32 位固定长度>"}`；以绑参方式执行同一条 SQL（`SELECT id FROM external_contact WHERE org_id = ? AND site_id = ? AND external_userid = ? AND deleted_at IS NULL LIMIT 1`），命中与否都不提前返回、都执行同一条语句并丢弃结果；external_userid 原值直接绑参，不裁剪不补齐；不伪造 `SELECT 1 ... WHERE id = ''` 之类的补齐查询。
+- 自测 scripts/check_constant_path.py 用内存 sqlite3 与语句记录器断言三组：①四类合法输入（不存在 / 越权 org / 越权 site / 软删除）各执行 1 条相同 SQL、3 个参数、响应体逐字相同且 69 字节；②12 类非法输入（空串、超长、控制符、NUL、前导空白、尾随空白、制表符、零宽字符、全角字符、换行、非字符串、bytes）全部 400、零条 SQL、告警 12 条；③6 组碰撞反例（如 `wm-real\x00` 与 `wm-real\x01`、`" wm-real"` 与 `"wm-real "`、零宽字符与制表符）在旧归一化下会撞成同 key，本实现全部 400 且零查询，另有 9 个真实键的非法变体同样 400，真实键 `wm-real` 仍返回 404 且原值绑参。`python scripts/check_constant_path.py` 退出码 0 表示通过。

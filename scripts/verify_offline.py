@@ -29,6 +29,7 @@ EXPECTED_COLS = 8
 MIN_CELL_CHARS = 4
 PATH_COL = 1
 PERM_COL = 2
+CFG_COL = 4
 DOC_COL = 7
 REQUIRED_COLS = [
     (1, "接口路径"),
@@ -42,7 +43,12 @@ CATEGORIES = ("AUTH", "CT", "EC", "MSG", "TB", "CB", "AR")
 
 CFG_WORDS = ("配置", "开启", "加入", "设置", "创建", "开通", "范围", "IP", "权限")
 PII_WORDS = ("个人信息", "userid", "UserID", "external_userid", "ExternalUserID", "会话", "字段", "手机", "邮箱", "部门", "标签", "群", "成员", "tag")
-HOOK_WORDS = ("CRM", "助手", "管家", "网关", "回调", "二期")
+# 一期对接点必须使用 REQUIREMENT 的原文全名，裸缩写（CRM / 助手）会被判不合格
+HOOK_NAMES = ("CRM 联系人", "员工 AI 助手", "管家", "资源对接", "商机流转", "知识库与 SOP 工作台")
+BARE_HOOK_RE = re.compile(r"CRM(?!\s?联系人)|(?<!AI )助手")
+# 管理后台配置栏：除回调类与存档专项外，必须写明企业可信IP
+IP_EXEMPT = ("CB", "AR")
+IP_ANCHOR = "企业可信IP"
 
 
 def path_ok(row_id, cell):
@@ -80,8 +86,10 @@ def pii_ok(row_id, cell):
 
 
 def hook_ok(row_id, cell):
-    """一期对接点栏：含 CRM/助手/管家等一期模块枚举。"""
-    return any(word in cell for word in HOOK_WORDS)
+    """一期对接点栏：必须含原文全名，且不得出现裸缩写（CRM / 助手）。"""
+    if not any(name in cell for name in HOOK_NAMES):
+        return False
+    return BARE_HOOK_RE.search(cell) is None
 
 
 COL_RULES = [
@@ -155,6 +163,7 @@ def main(argv=None):
     bad_link = 0
     bad_date = 0
     bad_doc_id = 0
+    cfg_no_ip = 0
     dup = 0
     seen = set()
     category_count = {}
@@ -180,6 +189,9 @@ def main(argv=None):
         if row_id in wecom_paths.PATHS and wecom_paths.PATHS[row_id].get("class") == "聊天工具栏" and "客户联系" not in perm_cell:
             col_bad["perm"] += 1
             sys.stderr.write("[verify_offline] 列 perm 格式不合格: " + row_id + "（聊天工具栏须标客户联系）\n")
+        if row_id.split("-")[0] not in IP_EXEMPT and IP_ANCHOR not in cells[CFG_COL]:
+            cfg_no_ip += 1
+            sys.stderr.write("[verify_offline] 配置栏缺企业可信IP: " + row_id + "\n")
         if DOC_RE.search(path_cell):
             path_mix += 1
             sys.stderr.write("[verify_offline] 接口路径栏混入官方文档: " + row_id + "\n")
@@ -214,11 +226,12 @@ def main(argv=None):
         and bad_link == 0
         and bad_date == 0
         and bad_doc_id == 0
+        and cfg_no_ip == 0
         and categories_ok
     )
 
     summary = (
-        "rows={0} cols={1} missing={2} col_bad={3} doc_link={4} doc_date={5} path_mix={6} dup={7} bad_link={8} bad_date={9} doc_id={10} perm_enum={11} result={12}"
+        "rows={0} cols={1} missing={2} col_bad={3} doc_link={4} doc_date={5} path_mix={6} dup={7} bad_link={8} bad_date={9} doc_id={10} cfg_ip={11} perm_enum={12} result={13}"
     ).format(
         len(rows),
         EXPECTED_COLS,
@@ -231,6 +244,7 @@ def main(argv=None):
         bad_link,
         bad_date,
         bad_doc_id,
+        cfg_no_ip,
         len(wecom_paths.PERM_ENUM),
         "PASS" if passed else "FAIL",
     )
@@ -252,6 +266,7 @@ def main(argv=None):
         "坏链接: " + str(bad_link),
         "日期异常: " + str(bad_date),
         "文档号异常: " + str(bad_doc_id),
+        "配置栏缺企业可信IP: " + str(cfg_no_ip),
         "权限枚举白名单: " + "/".join(wecom_paths.PERM_ENUM),
 ])
     for category in CATEGORIES:
