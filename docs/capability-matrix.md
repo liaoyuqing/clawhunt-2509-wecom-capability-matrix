@@ -25,7 +25,7 @@
 
 | 能力名 | 接口路径 | 所需权限 | 调用频率限制 | 管理后台配置 | 个人信息字段 | 对接点 |
 | --- | --- | --- | --- | --- | --- | --- |
-| AUTH-01 获取 access_token | `GET /cgi-bin/gettoken?corpid=<corpid>&corpsecret=<corpsecret>` | 权限类别：自建；自建应用 secret；token 获取；自建应用；每个应用使用独立 secret；仅允许后端调用，禁止下发到前端或客户端 | 官方要求缓存复用，不可频繁调用；有效期 expires_in 为 7200 秒，缓存至少保留 512 字节，提前失效需重新获取；整体受 90312 基础频控约束 | 应用管理→自建应用→获取 corpid 与 secret（仅展示一次）→配置企业可信IP（仅允许后端出口 IP）→启用应用 | 无个人信息 | 作为统一令牌网关，供 CRM 联系人同步、员工 AI 助手推送、管家回调服务共用 |
+| AUTH-01 获取 access_token | `POST /cgi-bin/gettoken?corpid=<corpid>&corpsecret=<corpsecret>`（认证前置：先取 access_token，其余接口依赖它） | 权限类别：自建；自建应用 secret；token 获取；自建应用；每个应用使用独立 secret；仅允许后端调用，禁止下发到前端或客户端 | 官方要求缓存复用，不可频繁调用；有效期 expires_in 为 7200 秒，缓存至少保留 512 字节，提前失效需重新获取；整体受 90312 基础频控约束 | 应用管理→自建应用→获取 corpid 与 secret（仅展示一次）→配置企业可信IP（仅允许后端出口 IP）→启用应用 | 无个人信息 | 作为统一令牌网关，供 CRM 联系人同步、员工 AI 助手推送、管家回调服务共用 |
 
 ## 2. 通讯录读取
 
