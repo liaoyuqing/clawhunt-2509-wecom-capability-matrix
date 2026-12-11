@@ -178,7 +178,8 @@ def main(argv=None):
     rows = []
     links = []
     bad_cols = 0
-    for raw in matrix.read_text(encoding="utf-8").splitlines():
+    matrix_text = matrix.read_text(encoding="utf-8")
+    for raw in matrix_text.splitlines():
         if not raw.lstrip().startswith("|"):
             continue
         cells = split_cells(raw)
@@ -194,6 +195,8 @@ def main(argv=None):
         if len(cells) != EXPECTED_COLS:
             bad_cols += 1
 
+    ar_section = 1 if "会话内容存档（专项" in matrix_text else 0
+    grp_separate = 1 if re.search(r"^## \d+\. 客户群", matrix_text, re.M) else 0
     json_bad = 0
     json_path = root / args.matrix_json
     try:
@@ -334,12 +337,14 @@ def main(argv=None):
         and ec_group_ok
         and ar_sdk_bad == 0
         and json_bad == 0
+        and ar_section == 1
+        and grp_separate == 0
     )
 
     summary = (
         "rows={0} cols={1} missing={2} col_bad={3} path_mix={4} dup={5} cfg_ip={6} name_bad={7} "
         "link_rows={8} link_missing={9} link_bad={10} link_dup={11} link_date_bad={12} link_doc_mismatch={13} "
-        "link_cover={14}/{15} perm_enum={16} ar_bad={17} pii_thin={18} merged={19} cat6={20} grp={21} ec_group={22} ar_sdk={23} json_bad={24} result={25}"
+        "link_cover={14}/{15} perm_enum={16} ar_bad={17} pii_thin={18} merged={19} cat6={20} grp={21} ec_group={22} ar_sdk={23} json_bad={24} ar_section={25} grp_separate={26} result={27}"
     ).format(
         len(rows),
         EXPECTED_COLS,
@@ -366,6 +371,8 @@ def main(argv=None):
         ec_group_bad,
         ar_sdk_bad,
         json_bad,
+        ar_section,
+        grp_separate,
         "PASS" if passed else "FAIL",
     )
 
@@ -386,6 +393,8 @@ def main(argv=None):
         "AR 字段未按身份拆类: " + str(ar_bad),
         "AR 缺 SDK 机制: " + str(ar_sdk_bad),
         "matrix.json 与 md 不同源: " + str(json_bad),
+        "AR 专项说明: " + str(ar_section),
+        "GRP 单列类别: " + str(grp_separate),
         "个人信息字段只有标识: " + str(pii_thin),
         "个人信息字段与对接点合并: " + str(merged),
         "链接表行数: " + str(len(links)),
