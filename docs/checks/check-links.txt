@@ -1,0 +1,27 @@
+官方文档链接逐条可达性（抓取时间取 UTC，状态为 HTTP 状态码）
+
+[200] https://developer.work.weixin.qq.com/document/path/91039 2026-12-11T06:05:45Z
+[200] https://developer.work.weixin.qq.com/document/path/90208 2026-12-11T06:05:45Z
+[200] https://developer.work.weixin.qq.com/document/path/90201 2026-12-11T06:05:46Z
+[200] https://developer.work.weixin.qq.com/document/path/90196 2026-12-11T06:05:47Z
+[200] https://developer.work.weixin.qq.com/document/path/92113 2026-12-11T06:05:47Z
+[200] https://developer.work.weixin.qq.com/document/path/92114 2026-12-11T06:05:48Z
+[200] https://developer.work.weixin.qq.com/document/path/92117 2026-12-11T06:05:49Z
+[200] https://developer.work.weixin.qq.com/document/path/92120 2026-12-11T06:05:49Z
+[200] https://developer.work.weixin.qq.com/document/path/92122 2026-12-11T06:05:50Z
+[200] https://developer.work.weixin.qq.com/document/path/90236 2026-12-11T06:05:51Z
+[200] https://developer.work.weixin.qq.com/document/path/101032 2026-12-11T06:05:51Z
+[200] https://developer.work.weixin.qq.com/document/path/94888 2026-12-11T06:05:52Z
+[200] https://developer.work.weixin.qq.com/document/path/91789 2026-12-11T06:05:53Z
+[200] https://developer.work.weixin.qq.com/document/path/100746 2026-12-11T06:05:54Z
+[200] https://developer.work.weixin.qq.com/document/path/90930 2026-12-11T06:05:55Z
+[200] https://developer.work.weixin.qq.com/document/path/90970 2026-12-11T06:05:55Z
+[200] https://developer.work.weixin.qq.com/document/path/92130 2026-12-11T06:05:56Z
+[200] https://developer.work.weixin.qq.com/document/path/91361 2026-12-11T06:05:57Z
+[200] https://developer.work.weixin.qq.com/document/path/91774 2026-12-11T06:05:58Z
+[200] https://developer.work.weixin.qq.com/document/path/91614 2026-12-11T06:05:58Z
+[200] https://developer.work.weixin.qq.com/document/path/91782 2026-12-11T06:05:59Z
+[200] https://developer.work.weixin.qq.com/document/path/92005 2026-12-11T06:06:00Z
+[200] https://developer.work.weixin.qq.com/document/path/91552 2026-12-11T06:06:00Z
+
+合计: links=23 status_200=23 result=PASS

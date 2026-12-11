@@ -136,12 +136,15 @@ def main(argv=None):
     lines.append("")
 
     ok = 0
+    detail = ["官方文档链接逐条可达性（抓取时间取 UTC，状态为 HTTP 状态码）", ""]
     for url in urls:
         status, title = fetch(url)
+        fetched = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         if 200 <= status < 300:
             ok += 1
         suffix = (" | " + title) if title else ""
         lines.append("[" + str(status) + "] " + url + suffix)
+        detail.append("[" + str(status) + "] " + url + " " + fetched)
         time.sleep(args.sleep)
 
     fail = len(urls) - ok
@@ -151,6 +154,12 @@ def main(argv=None):
 
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    detail.extend(["", "合计: links={0} status_200={1} result={2}".format(
+        len(urls), ok, "PASS" if ok == len(urls) else "FAIL"
+    )])
+    (out.parent / "check-links.txt").write_text(
+        "\n".join(detail) + "\n", encoding="utf-8", newline="\n"
+    )
 
     sys.stdout.write(
         "[check_links] urls={0} ok={1} fail={2} result={3}\n".format(

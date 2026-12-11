@@ -12,6 +12,9 @@
 [PASS] EC-03
 [PASS] EC-04
 [PASS] EC-05
+[PASS] EC-06
+[PASS] EC-07
+[PASS] EC-08
 [PASS] MSG-01
 [PASS] MSG-02
 [PASS] MSG-03
@@ -25,11 +28,12 @@
 [PASS] AR-03
 [PASS] AR-04
 [PASS] AR-05
+[PASS] AR-06
 
-行数: 22
+行数: 26
 缺失栏: 0
 缺链接: 0
 日期异常: 0
 重复编号: 0
-分类统计: AUTH=1 CT=3 EC=5 MSG=3 TB=2 CB=3 AR=5
+分类统计: AUTH=1 CT=3 EC=8 MSG=3 TB=2 CB=3 AR=6
 结果: PASS
