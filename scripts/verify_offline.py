@@ -2,9 +2,9 @@
 # -*- coding: utf-8 -*-
 """离线校验企业微信能力清单，不联网、不依赖第三方库。
 
-断言：主表 26 行、每行 7 列（编号 + 6 个必填栏）、6 栏非空、编号前缀合法且唯一、
-每行「接口路径」单元格内同时含企业微信官方文档链接与查阅日期（YYYY-MM-DD），
-链接域名限定 developer.work.weixin.qq.com，日期合法。
+断言：主表 26 行、每行 8 列（编号 + 6 个必填栏 + 官方文档与查阅日期栏）、6 栏非空、编号前缀合法且唯一、
+每行第 8 列同时含企业微信官方文档链接与查阅日期（YYYY-MM-DD），接口路径栏不再混排文档与日期，
+链接域名限定 developer.work.weixin.qq.com，日期合法，文档号为 5-6 位数字。
 退出码：0 通过；1 校验失败；2 文件或参数错误。
 """
 
@@ -19,9 +19,10 @@ DOC_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0
 DOC_ID_RE = re.compile(r"^[0-9]{5,6}$")
 DATE_RE = re.compile(r"查阅 ([0-9]{4})-([0-9]{2})-([0-9]{2})")
 EXPECTED_ROWS = 26
-EXPECTED_COLS = 7
+EXPECTED_COLS = 8
 MIN_CELL_CHARS = 4
 PATH_COL = 1
+DOC_COL = 7
 REQUIRED_COLS = [
     (1, "接口路径"),
     (2, "应用类型与权限"),
@@ -71,6 +72,7 @@ def main(argv=None):
             bad_cols += 1
 
     missing = 0
+    path_mix = 0
     no_doc = 0
     no_date = 0
     bad_link = 0
@@ -92,20 +94,24 @@ def main(argv=None):
             if len(cells[index]) < MIN_CELL_CHARS:
                 missing += 1
         path_cell = cells[PATH_COL]
-        doc_match = DOC_RE.search(path_cell)
+        doc_cell = cells[DOC_COL]
+        if DOC_RE.search(path_cell):
+            path_mix += 1
+            sys.stderr.write("[verify_offline] 接口路径栏混入官方文档: " + row_id + "\n")
+        doc_match = DOC_RE.search(doc_cell)
         if not doc_match:
             no_doc += 1
             bad_link += 1
-            sys.stderr.write("[verify_offline] 路径栏缺官方文档: " + row_id + "\n")
+            sys.stderr.write("[verify_offline] 文档栏缺官方文档: " + row_id + "\n")
         elif not DOC_ID_RE.match(doc_match.group(1)):
             bad_doc_id += 1
             bad_link += 1
             sys.stderr.write("[verify_offline] 文档号非 5-6 位数字: " + row_id + "\n")
-        match = DATE_RE.search(path_cell)
+        match = DATE_RE.search(doc_cell)
         if not match:
             no_date += 1
             bad_date += 1
-            sys.stderr.write("[verify_offline] 路径栏缺查阅日期: " + row_id + "\n")
+            sys.stderr.write("[verify_offline] 文档栏缺查阅日期: " + row_id + "\n")
         elif not parse_date(match.group(1), match.group(2), match.group(3)):
             bad_date += 1
 
@@ -114,6 +120,7 @@ def main(argv=None):
         len(rows) == EXPECTED_ROWS
         and bad_cols == 0
         and missing == 0
+        and path_mix == 0
         and no_doc == 0
         and no_date == 0
         and dup == 0
@@ -124,13 +131,14 @@ def main(argv=None):
     )
 
     summary = (
-        "rows={0} cols={1} missing={2} path_doc={3} path_date={4} dup={5} bad_link={6} bad_date={7} doc_id={8} result={9}"
+        "rows={0} cols={1} missing={2} doc_link={3} doc_date={4} path_mix={5} dup={6} bad_link={7} bad_date={8} doc_id={9} result={10}"
     ).format(
         len(rows),
         EXPECTED_COLS,
         missing,
         no_doc,
         no_date,
+        path_mix,
         dup,
         bad_link,
         bad_date,
@@ -144,8 +152,9 @@ def main(argv=None):
         "行数: " + str(len(rows)),
         "列数异常: " + str(bad_cols),
         "缺失栏: " + str(missing),
-        "路径栏缺官方文档: " + str(no_doc),
-        "路径栏缺查阅日期: " + str(no_date),
+        "文档栏缺官方文档: " + str(no_doc),
+        "文档栏缺查阅日期: " + str(no_date),
+        "接口路径栏混入文档: " + str(path_mix),
         "重复编号: " + str(dup),
         "坏链接: " + str(bad_link),
         "日期异常: " + str(bad_date),

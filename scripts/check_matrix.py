@@ -3,8 +3,8 @@
 """校验企业微信能力清单的完整性。
 
 检查项：
-1. 每个能力项固定 7 列：编号 + AC1 要求的 6 栏，且 6 栏非空；
-2. 「接口路径」单元格内同时包含 developer.work.weixin.qq.com 官方文档链接与查阅日期；
+1. 每个能力项固定 8 列：编号 + AC1 要求的 6 栏 + 第 8 列官方文档与查阅日期，且 6 栏非空；
+2. 第 8 列同时包含 developer.work.weixin.qq.com 官方文档链接与查阅日期，接口路径栏不得混排链接与日期；
 3. 查阅日期为合法 YYYY-MM-DD，且不晚于运行当天；
 4. 编号唯一，分类覆盖 AUTH、CT、EC、MSG、TB、CB、AR。
 
@@ -22,7 +22,7 @@ DOC_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0
 DATE_RE = re.compile(r"查阅 ([0-9]{4})-([0-9]{2})-([0-9]{2})")
 SEP_CELL_RE = re.compile(r"^:?-{3,}:?$")
 
-EXPECTED_COLS = 7
+EXPECTED_COLS = 8
 COLUMNS = [
     (1, "接口路径"),
     (2, "应用类型与权限"),
@@ -31,6 +31,7 @@ COLUMNS = [
     (5, "个人信息字段"),
     (6, "一期对接点"),
 ]
+DOC_COL = 7
 MIN_CELL_CHARS = 4
 MIN_ROWS = 26
 MIN_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 8, "MSG": 3, "TB": 2, "CB": 3, "AR": 6}
@@ -82,6 +83,7 @@ def validate(rows, today):
     missing = 0
     no_link = 0
     no_date = 0
+    path_mix = 0
     bad_date = 0
 
     for line_no, cells in rows:
@@ -93,7 +95,7 @@ def validate(rows, today):
         seen.add(item)
 
         if len(cells) != EXPECTED_COLS:
-            problems.append("列数应为 7 列")
+            problems.append("列数应为 8 列")
         for index, name in COLUMNS:
             cell = cells[index] if index < len(cells) else ""
             if len(cell) < MIN_CELL_CHARS:
@@ -101,12 +103,16 @@ def validate(rows, today):
                 missing += 1
 
         path_cell = cells[1] if len(cells) > 1 else ""
-        if not DOC_RE.search(path_cell):
-            problems.append("接口路径栏缺官方文档链接")
+        doc_cell = cells[DOC_COL] if len(cells) > DOC_COL else ""
+        if DOC_RE.search(path_cell):
+            problems.append("接口路径栏混入官方文档链接")
+            path_mix += 1
+        if not DOC_RE.search(doc_cell):
+            problems.append("官方文档栏缺链接")
             no_link += 1
-        match = DATE_RE.search(path_cell)
+        match = DATE_RE.search(doc_cell)
         if not match:
-            problems.append("接口路径栏缺查阅日期")
+            problems.append("官方文档栏缺查阅日期")
             no_date += 1
             bad_date += 1
         else:
@@ -138,6 +144,7 @@ def validate(rows, today):
         missing > 0
         or no_link > 0
         or no_date > 0
+        or path_mix > 0
         or bad_date > 0
         or bool(dup)
         or len(rows) < MIN_ROWS
@@ -148,6 +155,7 @@ def validate(rows, today):
         "missing": missing,
         "no_link": no_link,
         "no_date": no_date,
+        "path_mix": path_mix,
         "bad_date": bad_date,
         "dup": len(dup),
         "counts": counts,
@@ -162,7 +170,7 @@ def render(path, rows, findings, stats, today):
     lines.append("能力清单完整性校验")
     lines.append("文件: " + path.as_posix())
     lines.append("校验日期: " + today.isoformat())
-    lines.append("规则: 每行 7 列（编号 + 6 栏）；接口路径栏同时含官方文档链接与查阅日期")
+    lines.append("规则: 每行 8 列（编号 + 6 栏 + 官方文档与查阅日期）；接口路径栏不混排链接与日期")
     lines.append("")
     for item, problems in findings:
         if problems:
@@ -174,6 +182,7 @@ def render(path, rows, findings, stats, today):
     lines.append("缺失栏: " + str(stats["missing"]))
     lines.append("缺链接: " + str(stats["no_link"]))
     lines.append("缺日期: " + str(stats["no_date"]))
+    lines.append("路径栏混排: " + str(stats["path_mix"]))
     lines.append("日期异常: " + str(stats["bad_date"]))
     lines.append("重复编号: " + str(stats["dup"]))
     lines.append("分类统计: " + " ".join(key + "=" + str(stats["counts"].get(key, 0)) for key in MIN_BY_CATEGORY))
@@ -221,8 +230,8 @@ def main(argv=None):
         body.append("RESULT=" + ("PASS" if not stats["failed"] else "FAIL"))
         stats_path.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
 
-    summary = "[check_matrix] rows={0} missing={1} no_link={2} no_date={3} bad_date={4} dup={5} result={6}".format(
-        stats["rows"], stats["missing"], stats["no_link"], stats["no_date"], stats["bad_date"], stats["dup"],
+    summary = "[check_matrix] rows={0} missing={1} no_link={2} no_date={3} bad_date={4} dup={5} path_mix={6} result={7}".format(
+        stats["rows"], stats["missing"], stats["no_link"], stats["no_date"], stats["bad_date"], stats["dup"], stats["path_mix"],
         "PASS" if not stats["failed"] else "FAIL",
     )
     sys.stdout.write(summary + "\n")
