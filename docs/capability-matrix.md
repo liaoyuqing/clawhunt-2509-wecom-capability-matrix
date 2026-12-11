@@ -54,8 +54,8 @@
 
 | 编号 | 能力项 | 接口路径 | 应用类型与权限 | 调用频率限制 | 管理后台配置 | 个人信息字段 | 一期对接点 | 官方文档 | 查阅日期 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| TB-01 | 聊天工具栏入口识别 | 客户端 JS-SDK ww.getContext（无服务端 cgi 路径） | 自建应用配置到聊天工具栏；应用可见范围；页面需完成 JS-SDK 签名 | jsapi_ticket 每企业每小时不超过 400 次、单应用每小时不超过 100 次 | 应用管理-自建应用-聊天工具栏配置页面地址；配置可信域名与 JS 安全域名 | entry 值（single_chat_tools、group_chat_tools 等）；不含个人信息 | 管家侧边栏入口鉴权；CRM 页面容器 | https://developer.work.weixin.qq.com/document/path/91789 | 2026-12-11 |
-| TB-02 | 获取当前外部联系人 | 客户端 JS-SDK ww.getCurExternalContact（无服务端 cgi 路径） | 须以应用身份注册；入口仅限联系人详情页与外部单聊工具栏；营销获客类应用仅能获取其带来的客户 | 客户端本地调用，无服务端频控；依赖 jsapi_ticket 签名，签名额度同 TB-01 | 配置聊天工具栏与可信域名；应用需具备客户联系权限 | userId，即当前会话的 external_userid | 会话侧边栏拉取 CRM 客户摘要（CRM 联系人加管家服务记录） | https://developer.work.weixin.qq.com/document/path/100746 | 2026-12-11 |
+| TB-01 | 聊天工具栏入口识别 | 客户端 JS-SDK ww.getContext（无服务端 cgi 路径） | 自建应用配置到聊天工具栏；应用可见范围；页面需完成 JS-SDK 签名 | jsapi_ticket 每企业每小时不超过 400 次、单应用每小时不超过 100 次 | 应用管理-自建应用-聊天工具栏配置页面地址；配置可信域名与 JS 安全域名 | entry 值（single_chat_tools、group_chat_tools 等）；不含个人信息 | 企业微信只提供 JS-SDK 会话上下文（ww.getContext）；侧边栏页面 DOM 与数据由本应用页面自行渲染，企业微信没有服务端渲染侧边栏的开放接口；管家入口鉴权与 CRM 页面容器由本应用承担 | https://developer.work.weixin.qq.com/document/path/91789 | 2026-12-11 |
+| TB-02 | 获取当前外部联系人 | 客户端 JS-SDK ww.getCurExternalContact（无服务端 cgi 路径） | 须以应用身份注册；入口仅限联系人详情页与外部单聊工具栏；营销获客类应用仅能获取其带来的客户 | 客户端本地调用，无服务端频控；依赖 jsapi_ticket 签名，签名额度同 TB-01 | 配置聊天工具栏与可信域名；应用需具备客户联系权限 | userId，即当前会话的 external_userid | 企业微信只返回 external_userid；侧边栏页面的 CRM 摘要由本应用页面经本系统后端 /api/crm/contacts/{external_userid} 读取并渲染；appchat/* 是群聊会话接口，与侧边栏无关 | https://developer.work.weixin.qq.com/document/path/100746 | 2026-12-11 |
 
 ## 6. 回调事件
 

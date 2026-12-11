@@ -13,9 +13,10 @@
 | docs/phase2-scope.md | 二期首批接入范围建议：优先级、理由、不纳入项、相对排期、验收与回滚 |
 | docs/stub-contract.md | 接口桩与联调契约：桩端点映射、响应约定、异常场景 |
 | scripts/check_matrix.py | 清单完整性校验：6 栏齐全、链接存在、日期合法、编号唯一 |
-| scripts/check_links.py | 官方文档链接可达性检查，输出 HTTP 状态码与页面标题 |
+| scripts/check_links.py | 官方文档链接检查：默认联网记录 HTTP 状态码与页面标题，加 --offline 只做格式与去重校验 |
+| scripts/verify_offline.py | 纯离线一致性校验（不联网）：22 行、10 列、6 栏、编号唯一、链接格式、日期合法 |
 | scripts/check_fixtures.py | 接口桩样例校验：JSON 合法性、必需字段、个人信息模式扫描 |
-| docs/checks/ | 校验证据：清单校验报告、行数统计、链接状态、样例校验报告 |
+| docs/checks/ | 校验证据：清单校验报告、行数统计、链接状态、离线校验报告、样例校验报告 |
 
 ## 目录结构
 
@@ -31,11 +32,14 @@
 │       ├── matrix-check.txt
 │       ├── row-count.txt
 │       ├── links.txt
+│       ├── links-offline.txt
+│       ├── offline-verify.txt
 │       └── fixtures-check.txt
 ├── scripts
 │   ├── check_matrix.py
 │   ├── check_links.py
-│   └── check_fixtures.py
+│   ├── check_fixtures.py
+│   └── verify_offline.py
 └── stubs
     └── fixtures
         ├── gettoken.json
@@ -51,7 +55,7 @@
 ## 环境要求
 
 - Python 3.8 及以上，仅使用标准库，无需安装第三方依赖。
-- 运行链接检查需要能访问 developer.work.weixin.qq.com。
+- 联网链接检查需要能访问 developer.work.weixin.qq.com；离线模式与 verify_offline.py 不需要网络。
 - 在仓库根目录执行以下命令。
 
 ## 运行校验
@@ -60,6 +64,18 @@
 
 ```bash
 python scripts/check_matrix.py --file docs/capability-matrix.md --out docs/checks/matrix-check.txt --stats docs/checks/row-count.txt
+```
+
+离线一致性校验（不联网，纯标准库）：
+
+```bash
+python scripts/verify_offline.py --root . --out docs/checks/offline-verify.txt
+```
+
+链接格式离线校验（不联网）：
+
+```bash
+python scripts/check_links.py --offline --root .
 ```
 
 链接可达性（需要网络）：
@@ -74,11 +90,13 @@ python scripts/check_links.py --root . --out docs/checks/links.txt
 python scripts/check_fixtures.py --dir stubs/fixtures --out docs/checks/fixtures-check.txt
 ```
 
-三个脚本均以退出码表示结果：0 通过，1 存在问题，2 输入或参数错误。CI 中直接串联即可，任一失败会中断后续步骤。
+四个脚本均以退出码表示结果：0 通过，1 存在问题，2 输入或参数错误。CI 中直接串联即可，任一失败会中断后续步骤；先跑离线两项，再跑联网链接检查。
 
 ## 本次校验结果
 
 - 清单：22 行，6 栏缺失 0，缺链接 0，日期异常 0，重复编号 0，结果 PASS（docs/checks/matrix-check.txt、docs/checks/row-count.txt）
+- 离线一致性：22 行、10 列、6 栏缺失 0、重复编号 0、坏链接 0、日期异常 0，结果 PASS（docs/checks/offline-verify.txt）
+- 链接格式离线：23 条去重链接格式全部合法，结果 PASS（docs/checks/links-offline.txt）
 - 链接：23 条官方文档链接全部返回 200，结果 PASS（docs/checks/links.txt）
 - 接口桩：8 个样例文件全部通过 JSON 与个人信息模式检查，结果 PASS（docs/checks/fixtures-check.txt）
 
@@ -89,7 +107,7 @@ python scripts/check_fixtures.py --dir stubs/fixtures --out docs/checks/fixtures
 3. 接口路径必须是官方文档中真实存在的 cgi 路径或客户端 JS-SDK 方法；客户端能力在路径列注明无服务端路径。
 4. 第 9 列至少包含一个 developer.work.weixin.qq.com/document/path/ 链接；第 10 列填写实际查阅日期，格式为 YYYY-MM-DD，且不能晚于运行当天。
 5. 6 个必填栏每栏不少于 4 个字符，需要写明具体限制而不是「按官方要求」这类空话。
-6. 修改后重新运行三个脚本，并把新的输出提交到 docs/checks。
+6. 修改后重新运行四个脚本，并把新的输出提交到 docs/checks。
 
 新增接口桩时，在 stubs/fixtures 下按现有命名新增 JSON 文件，顶层包含 errcode 或 Event 字段，不使用真实手机号、邮箱、身份证号，然后在 docs/stub-contract.md 的映射表补一行。
 

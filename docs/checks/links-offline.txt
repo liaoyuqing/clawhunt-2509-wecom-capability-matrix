@@ -1,0 +1,30 @@
+官方文档链接离线格式检查（不联网）
+扫描文件: README.md docs/capability-matrix.md docs/phase2-scope.md docs/session-archive.md docs/stub-contract.md
+链接出现次数: 28
+去重后: 23
+
+[ok] https://developer.work.weixin.qq.com/document/path/91039
+[ok] https://developer.work.weixin.qq.com/document/path/90208
+[ok] https://developer.work.weixin.qq.com/document/path/90201
+[ok] https://developer.work.weixin.qq.com/document/path/90196
+[ok] https://developer.work.weixin.qq.com/document/path/92113
+[ok] https://developer.work.weixin.qq.com/document/path/92114
+[ok] https://developer.work.weixin.qq.com/document/path/92117
+[ok] https://developer.work.weixin.qq.com/document/path/92120
+[ok] https://developer.work.weixin.qq.com/document/path/92122
+[ok] https://developer.work.weixin.qq.com/document/path/90236
+[ok] https://developer.work.weixin.qq.com/document/path/101032
+[ok] https://developer.work.weixin.qq.com/document/path/94888
+[ok] https://developer.work.weixin.qq.com/document/path/91789
+[ok] https://developer.work.weixin.qq.com/document/path/100746
+[ok] https://developer.work.weixin.qq.com/document/path/90930
+[ok] https://developer.work.weixin.qq.com/document/path/90970
+[ok] https://developer.work.weixin.qq.com/document/path/92130
+[ok] https://developer.work.weixin.qq.com/document/path/91361
+[ok] https://developer.work.weixin.qq.com/document/path/91774
+[ok] https://developer.work.weixin.qq.com/document/path/91614
+[ok] https://developer.work.weixin.qq.com/document/path/91782
+[ok] https://developer.work.weixin.qq.com/document/path/92005
+[ok] https://developer.work.weixin.qq.com/document/path/91552
+
+合计: links=23 unique=23 bad_format=0 offline=1 result=PASS
