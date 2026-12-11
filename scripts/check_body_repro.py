@@ -11,7 +11,7 @@ def main():
     if not blocks:
         print('blocks=0 result=FAIL'); return 1
     tmp = tempfile.mkdtemp(prefix='body_repro_')
-    py_ok, run_ok, result, replay = 0, 0, False, 0
+    py_ok, run_ok, result, scope, replay = 0, 0, False, False, 0
     for i, src in enumerate(blocks):
         if re.search(r'&(?:#x?[0-9a-fA-F]+|[a-zA-Z]+);', src):
             print('block=%d entity=1 result=FAIL' % i); return 1
@@ -28,12 +28,15 @@ def main():
         run_ok += 1
         if 'result=PASS' in p.stdout:
             result = True
+        if 'scope=PASS' in p.stdout:
+            scope = True
         m = re.search(r'nonce_replay=(\d+)', p.stdout)
         if m:
             replay = int(m.group(1))
-    print('blocks=%d py_compile=0 run=0 result=%s nonce_replay=%d'
-          % (len(blocks), 'PASS' if result and replay == 401 else 'FAIL', replay))
-    return 0 if result and replay == 401 else 1
+    ok = result and scope and replay == 401
+    print('blocks=%d py_compile=0 run=0 result=%s scope=%s nonce_replay=%d'
+          % (len(blocks), 'PASS' if result else 'FAIL', 'PASS' if scope else 'FAIL', replay))
+    return 0 if ok else 1
 
 if __name__ == '__main__':
     raise SystemExit(main())

@@ -52,7 +52,7 @@ BARE_HOOK_RE = re.compile(r"CRM(?!\s?联系人)|(?<!AI )助手")
 IP_EXEMPT = ("CB", "AR")
 IP_ANCHOR = "企业可信IP"
 # AR 行个人信息字段必须按身份拆三类（合规关键区分），缺任一类别即失败
-AR_PII_ANCHORS = ("员工：", "外部：", "内容：", "敏感词")
+AR_PII_ANCHORS = ("员工：", "外部：", "内容：", "敏感词", "员工个人知情同意")
 
 
 def row_id(cell):
@@ -216,7 +216,7 @@ def main(argv=None):
                 sys.stderr.write("[verify_offline] 列 " + name + " 格式不合格: " + id_value + "\n")
         if id_value == "AR" and not all(anchor in cells[PII_COL] for anchor in AR_PII_ANCHORS):
             ar_bad += 1
-            sys.stderr.write("[verify_offline] AR 字段未按员工/外部/内容拆类: " + cells[PII_COL] + "\n")
+            sys.stderr.write("[verify_offline] AR 字段未按员工/外部/内容拆类或缺员工个人知情同意: " + cells[PII_COL] + "\n")
         if id_value not in wecom_paths.PII_EXEMPT and not any(word in cells[PII_COL] for word in wecom_paths.PII_SENSITIVE):
             pii_thin += 1
             sys.stderr.write("[verify_offline] 个人信息字段只有标识: " + id_value + "\n")

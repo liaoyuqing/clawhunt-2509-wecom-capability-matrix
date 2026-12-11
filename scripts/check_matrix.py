@@ -42,7 +42,7 @@ COLUMNS = [
 MIN_CELL_CHARS = 4
 MIN_ROWS = 21
 MIN_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 8, "MSG": 3, "TB": 2, "CB": 3, "AR": 1}
-AR_PII_ANCHORS = ("员工：", "外部：", "内容：", "敏感词")
+AR_PII_ANCHORS = ("员工：", "外部：", "内容：", "敏感词", "员工个人知情同意")
 
 
 def split_row(line):
@@ -124,7 +124,7 @@ def validate(rows, links, today):
                 problems.append("缺少" + name)
                 missing += 1
         if item == "AR" and len(cells) > 5 and not all(anchor in cells[5] for anchor in AR_PII_ANCHORS):
-            problems.append("AR 个人信息字段须按员工/外部/内容拆类")
+            problems.append("AR 个人信息字段须按员工/外部/内容拆类并含员工个人知情同意")
             ar_bad += 1
         if item not in wecom_paths.PII_EXEMPT and len(cells) > 5 and not any(word in cells[5] for word in wecom_paths.PII_SENSITIVE):
             problems.append("个人信息字段只有标识，缺真实敏感字段")
