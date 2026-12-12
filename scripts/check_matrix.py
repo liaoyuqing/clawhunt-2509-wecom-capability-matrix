@@ -111,6 +111,7 @@ def validate(rows, links, today):
     grp_bad = 0
     ec_group_bad = 0
     ar_sdk_bad = 0
+    freq_bad = 0
 
     for line_no, cells in rows:
         item = row_id(cells[0])
@@ -148,6 +149,9 @@ def validate(rows, links, today):
         if DOC_RE.search(path_cell):
             problems.append("接口路径栏混入官方文档链接")
             path_mix += 1
+        if (item.startswith(("CT-", "EC-", "GRP-")) or item == "AR") and (len(cells) <= 3 or "次/分钟" not in cells[3] or cells[3].strip() == "90312"):
+            problems.append("频率列须含明确值（次/分钟），不得裸 90312")
+            freq_bad += 1
         if item.startswith("EC-") and "groupchat" in path_cell:
             problems.append("EC 分类含客户群接口，应独立为 GRP")
             ec_group_bad += 1
@@ -230,6 +234,7 @@ def validate(rows, links, today):
         or grp_bad > 0
         or ec_group_bad > 0
         or ar_sdk_bad > 0
+        or freq_bad > 0
     )
     stats = {
         "rows": len(matrix_ids),
@@ -251,6 +256,7 @@ def validate(rows, links, today):
         "grp_bad": grp_bad,
         "ec_group_bad": ec_group_bad,
         "ar_sdk_bad": ar_sdk_bad,
+        "freq_bad": freq_bad,
         "failed": failed,
     }
     return findings, stats
@@ -348,10 +354,10 @@ def main(argv=None):
         body.append("RESULT=" + ("PASS" if not stats["failed"] else "FAIL"))
         stats_path.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
 
-    summary = "[check_matrix] rows={0} cols={1} data_cols=6 bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} merged={11} ar_bad={12} pii_thin={13} cat6=6 grp={14} ec_group={15} ar_sdk={16} ar_section={17} grp_under_ec={18} grp_own_cat={19} result={20}".format(
+    summary = "[check_matrix] rows={0} cols={1} data_cols=6 bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} merged={11} ar_bad={12} pii_thin={13} categories=6 grp={14} ec_group={15} ar_sdk={16} ar_section={17} grp_under_ec={18} grp_own_cat={19} freq_bad={20} result={21}".format(
         stats["rows"], stats["cols"], stats["bad_cols"], stats["missing"], stats["path_mix"], stats["path_mismatch"],
         stats["link_rows"], stats["link_missing"], stats["link_extra"], stats["bad_date"], stats["dup"], stats["merged"], stats["ar_bad"], stats["pii_thin"],
-        stats["counts"].get("GRP", 0), stats["ec_group_bad"], stats["ar_sdk_bad"], stats["ar_section"], stats["grp_under_ec"], stats["grp_own_cat"],
+        stats["counts"].get("GRP", 0), stats["ec_group_bad"], stats["ar_sdk_bad"], stats["ar_section"], stats["grp_under_ec"], stats["grp_own_cat"], stats["freq_bad"],
         "PASS" if not stats["failed"] else "FAIL",
     )
     sys.stdout.write(summary + "\n")

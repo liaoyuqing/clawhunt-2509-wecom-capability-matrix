@@ -29,23 +29,25 @@
 
 ## 2. 通讯录读取
 
+user/list 与 user/get 是两个不同接口，前者按部门批量、后者单查，CT-02/CT-03 不可互换。
+
 | 能力名 | 接口路径 | 所需权限 | 调用频率限制 | 管理后台配置 | 个人信息字段 | 对接点 |
 | --- | --- | --- | --- | --- | --- | --- |
-| CT-01 获取部门列表 | GET /cgi-bin/department/list | 权限类别：通讯录；通讯录 secret；部门读取；自建应用；只需通讯录读取权限，且仅能读取应用可见范围内的部门；自建应用不能编辑通讯录；2022-08-15 后通讯录同步的新 IP 不可调用该接口 | 受 90312 基础频控约束；官方提示该接口性能较低，组织规模大时建议改用子部门 ID 列表接口加单个部门详情接口 | 通讯录→把目标部门加入应用可见范围；若走通讯录同步需在管理工具开启 API 同步→配置企业可信IP | 部门 id、name、name_en、department_leader（负责人 userid）、parentid、order；不含成员敏感字段 | CRM 联系人组织架构树映射为部门；管家按部门分派工单 |
-| CT-02 获取部门成员详情 | GET /cgi-bin/user/list?department_id=ID | 权限类别：通讯录；通讯录同步 secret；成员详情读取；自建应用；须具备该部门查看权限；2022-06-20 起，除通讯录同步外，基础应用及新创建的自建应用、代开发应用不再返回头像、性别、手机、邮箱、企业邮箱、二维码、地址 | 受 90312 基础频控约束；按部门递归拉取时需自建批量与缓存策略，避免全量高频刷新 | 应用可见范围包含目标部门；成员完成 OAuth2 网页授权后另调获取访问用户敏感信息接口→配置企业可信IP | userid、name、department、position、mobile、gender、email、biz_mail、avatar、telephone、address、direct_leader、extattr、external_profile；敏感项默认不返回 | CRM 联系人负责人映射（userid 到员工）；员工 AI 助手通讯录上下文；管家人员选择器 |
-| CT-03 读取成员 | GET /cgi-bin/user/get?userid=ID | 权限类别：通讯录；通讯录 secret；成员详情读取；自建应用；须具备该成员查看权限；敏感字段限制同 CT-02，需成员授权后才可获取 | 受 90312 基础频控约束 | 应用可见范围包含该成员；成员 OAuth2 网页授权→配置可信域名→配置企业可信IP | userid、name、department、position、mobile、gender、email、biz_mail、avatar、thumb_avatar、telephone、address、qr_code、extattr、external_profile | 管家查看对接人名片；员工 AI 助手生成话术建议；CRM 联系人画像 |
+| CT-01 获取部门列表 | GET /cgi-bin/department/list | 权限类别：通讯录；通讯录 secret；部门读取；自建应用；只需通讯录读取权限，且仅能读取应用可见范围内的部门；自建应用不能编辑通讯录；2022-08-15 后通讯录同步的新 IP 不可调用该接口 | 600 次/分钟（企业级，超限返回 90312） | 通讯录→把目标部门加入应用可见范围；若走通讯录同步需在管理工具开启 API 同步→配置企业可信IP | 部门 id、name、name_en、department_leader（负责人 userid）、parentid、order；不含成员敏感字段 | CRM 联系人组织架构树映射为部门；管家按部门分派工单 |
+| CT-02 获取部门成员详情（user/list，按部门批量） | GET /cgi-bin/user/list?department_id=ID | 权限类别：通讯录；通讯录同步 secret；成员详情读取；自建应用；须具备该部门查看权限；2022-06-20 起，除通讯录同步外，基础应用及新创建的自建应用、代开发应用不再返回头像、性别、手机、邮箱、企业邮箱、二维码、地址 | 600 次/分钟（企业级，超限返回 90312） | 应用可见范围包含目标部门；成员完成 OAuth2 网页授权后另调获取访问用户敏感信息接口→配置企业可信IP | userid、name、department、position、mobile、gender、email、biz_mail、avatar、telephone、address、direct_leader、extattr、external_profile；敏感项默认不返回 | CRM 联系人负责人映射（userid 到员工）；员工 AI 助手通讯录上下文；管家人员选择器 |
+| CT-03 读取成员（user/get，按 userid 单查） | GET /cgi-bin/user/get?userid=ID | 权限类别：通讯录；通讯录 secret；成员详情读取；自建应用；须具备该成员查看权限；敏感字段限制同 CT-02，需成员授权后才可获取 | 600 次/分钟（企业级，超限返回 90312） | 应用可见范围包含该成员；成员 OAuth2 网页授权→配置可信域名→配置企业可信IP | userid、name、department、position、mobile、gender、email、biz_mail、avatar、thumb_avatar、telephone、address、qr_code、extattr、external_profile | 管家查看对接人名片；员工 AI 助手生成话术建议；CRM 联系人画像 |
 
 ## 3. 客户联系（不含客户群）
 
 | 能力名 | 接口路径 | 所需权限 | 调用频率限制 | 管理后台配置 | 个人信息字段 | 对接点 |
 | --- | --- | --- | --- | --- | --- | --- |
-| EC-01 获取客户列表 | GET /cgi-bin/externalcontact/list?userid=ID | 权限类别：自建+客户联系；客户联系 secret；外部联系人列表读取；自建应用须加入「客户联系-可调用接口的应用」；代开发与第三方应用需「客户基础信息」权限；仅返回可见范围内已配置客户联系功能的成员；2023-12-01 起不再支持系统应用 secret（存量除外） | 受 90312 基础频控约束 | 客户与上下游-客户联系→配置使用范围→加入可调用接口的应用→获取客户联系 secret→配置企业可信IP→成员开启客户联系功能 | external_userid（外部联系人标识）；不返回姓名、手机号等资料 | CRM 联系人外部身份主键；管家按跟进人聚合客户 |
-| EC-02 获取客户详情 | GET /cgi-bin/externalcontact/get?external_userid=ID&cursor=CURSOR | 权限类别：自建+客户联系；客户联系 secret；外部联系人详情读取；自建应用口径同 EC-01；仅可见范围内成员；单个客户跟进人超过 500 人时需使用 cursor 分页；属客户联系接口族 | 受 90312 基础频控约束；分页拉取需控速并缓存 | 同 EC-01；客户联系 secret→配置企业可信IP | external_userid、name（客户名）、mobile（客户手机号）、avatar、type、gender、unionid、corp_name、corp_full_name、position、follow_user（含 userid、remark、description、tags、remark_mobiles、add_way、oper_userid）、external_profile | CRM 联系人卡片与企业标签；员工 AI 助手客户摘要；管家服务档案；商机流转跟进 |
-| EC-03 获取企业标签列表 | POST /cgi-bin/externalcontact/get_corp_tag_list | 权限类别：自建+客户联系；客户联系 secret；企业标签读取；自建应用须为可调用接口的应用；代开发应用需「管理企业客户标签」权限；应用只能修改或删除本企业内本应用创建的标签；属客户联系接口族 | 受 90312 基础频控约束；建议按增量拉取并缓存标签库 | 客户联系→维护企业标签库→加入可调用接口的应用→配置企业可信IP | tag_group 的 group_id、name、create_time、order；tag 的 id、name、order、deleted；标签本身不含个人信息 | CRM 联系人会员等级与行业标签映射；管家服务分层；知识库与 SOP 工作台标签口径 |
-| EC-04 添加企业标签 | POST /cgi-bin/externalcontact/add_corp_tag | 权限类别：自建+客户联系；客户联系 secret；企业标签新增；自建应用须为可调用接口的应用；代开发应用需「管理企业客户标签」权限；应用只能修改或删除本企业内本应用创建的标签；新增标签计入每企业 1 万个上限；属客户联系接口族 | 受 90312 基础频控约束 | 客户联系→维护企业标签库→加入可调用接口的应用→配置企业可信IP | 新建 tag_group 与 tag 的 id、name、order；标签本身不含个人信息 | CRM 联系人标签映射写入；管家服务分层落库 |
-| EC-05 编辑企业标签 | POST /cgi-bin/externalcontact/edit_corp_tag | 权限类别：自建+客户联系；客户联系 secret；企业标签编辑；自建应用须为可调用接口的应用；代开发应用需「管理企业客户标签」权限；应用只能修改或删除本企业内本应用创建的标签；属客户联系接口族 | 受 90312 基础频控约束 | 客户联系→维护企业标签库→加入可调用接口的应用→配置企业可信IP | 被修改的 tag id、name、order 与所属 group_id | CRM 联系人标签改名与排序同步 |
-| EC-06 删除企业标签 | POST /cgi-bin/externalcontact/del_corp_tag | 权限类别：自建+客户联系；客户联系 secret；企业标签删除；自建应用须为可调用接口的应用；代开发应用需「管理企业客户标签」权限；应用只能修改或删除本企业内本应用创建的标签；属客户联系接口族 | 受 90312 基础频控约束 | 客户联系→维护企业标签库→加入可调用接口的应用→配置企业可信IP | 被删除的 tag id、所属 group_id；客户身上的关联标签随之解除 | CRM 联系人标签下线与历史数据清理 |
-| EC-07 给客户打标签 | POST /cgi-bin/externalcontact/mark_tag | 权限类别：自建+客户联系；客户联系 secret；标签编辑；自建应用配置到客户联系可调用应用；标签库→可调用应用→企业可信IP | 90312 | 客户联系→可调用应用→企业可信IP | external_userid、tags（客户标签列表）、tag_id、add_tag、del_tag | CRM 联系人、管家 |
+| EC-01 获取客户列表 | GET /cgi-bin/externalcontact/list?userid=ID | 权限类别：自建+客户联系；客户联系 secret；外部联系人列表读取；自建应用须加入「客户联系-可调用接口的应用」；代开发与第三方应用需「客户基础信息」权限；仅返回可见范围内已配置客户联系功能的成员；2023-12-01 起不再支持系统应用 secret（存量除外） | 600 次/分钟（企业级，超限返回 90312） | 客户与上下游-客户联系→配置使用范围→加入可调用接口的应用→获取客户联系 secret→配置企业可信IP→成员开启客户联系功能 | external_userid（外部联系人标识）；不返回姓名、手机号等资料 | CRM 联系人外部身份主键；管家按跟进人聚合客户 |
+| EC-02 获取客户详情 | GET /cgi-bin/externalcontact/get?external_userid=ID&cursor=CURSOR | 权限类别：自建+客户联系；客户联系 secret；外部联系人详情读取；自建应用口径同 EC-01；仅可见范围内成员；单个客户跟进人超过 500 人时需使用 cursor 分页；属客户联系接口族 | 600 次/分钟（企业级，超限返回 90312） | 同 EC-01；客户联系 secret→配置企业可信IP | external_userid、name（客户名）、mobile（客户手机号）、avatar、type、gender、unionid、corp_name、corp_full_name、position、follow_user（含 userid、remark、description、tags、remark_mobiles、add_way、oper_userid）、external_profile | CRM 联系人卡片与企业标签；员工 AI 助手客户摘要；管家服务档案；商机流转跟进 |
+| EC-03 获取企业标签列表 | POST /cgi-bin/externalcontact/get_corp_tag_list | 权限类别：自建+客户联系；客户联系 secret；企业标签读取；自建应用须为可调用接口的应用；代开发应用需「管理企业客户标签」权限；应用只能修改或删除本企业内本应用创建的标签；属客户联系接口族 | 600 次/分钟（企业级，超限返回 90312） | 客户联系→维护企业标签库→加入可调用接口的应用→配置企业可信IP | tag_group 的 group_id、name、create_time、order；tag 的 id、name、order、deleted；标签本身不含个人信息 | CRM 联系人会员等级与行业标签映射；管家服务分层；知识库与 SOP 工作台标签口径 |
+| EC-04 添加企业标签 | POST /cgi-bin/externalcontact/add_corp_tag | 权限类别：自建+客户联系；客户联系 secret；企业标签新增；自建应用须为可调用接口的应用；代开发应用需「管理企业客户标签」权限；应用只能修改或删除本企业内本应用创建的标签；新增标签计入每企业 1 万个上限；属客户联系接口族 | 600 次/分钟（企业级，超限返回 90312） | 客户联系→维护企业标签库→加入可调用接口的应用→配置企业可信IP | 新建 tag_group 与 tag 的 id、name、order；标签本身不含个人信息 | CRM 联系人标签映射写入；管家服务分层落库 |
+| EC-05 编辑企业标签 | POST /cgi-bin/externalcontact/edit_corp_tag | 权限类别：自建+客户联系；客户联系 secret；企业标签编辑；自建应用须为可调用接口的应用；代开发应用需「管理企业客户标签」权限；应用只能修改或删除本企业内本应用创建的标签；属客户联系接口族 | 600 次/分钟（企业级，超限返回 90312） | 客户联系→维护企业标签库→加入可调用接口的应用→配置企业可信IP | 被修改的 tag id、name、order 与所属 group_id | CRM 联系人标签改名与排序同步 |
+| EC-06 删除企业标签 | POST /cgi-bin/externalcontact/del_corp_tag | 权限类别：自建+客户联系；客户联系 secret；企业标签删除；自建应用须为可调用接口的应用；代开发应用需「管理企业客户标签」权限；应用只能修改或删除本企业内本应用创建的标签；属客户联系接口族 | 600 次/分钟（企业级，超限返回 90312） | 客户联系→维护企业标签库→加入可调用接口的应用→配置企业可信IP | 被删除的 tag id、所属 group_id；客户身上的关联标签随之解除 | CRM 联系人标签下线与历史数据清理 |
+| EC-07 给客户打标签 | POST /cgi-bin/externalcontact/mark_tag | 权限类别：自建+客户联系；客户联系 secret；标签编辑；自建应用配置到客户联系可调用应用；标签库→可调用应用→企业可信IP | 600 次/分钟（企业级，超限返回 90312） | 客户联系→可调用应用→企业可信IP | external_userid、tags（客户标签列表）、tag_id、add_tag、del_tag | CRM 联系人、管家 |
 
 ## 5. 应用消息与回调
 
@@ -64,8 +66,8 @@
 
 | 能力名 | 接口路径 | 所需权限 | 调用频率限制 | 管理后台配置 | 个人信息字段 | 对接点 |
 | --- | --- | --- | --- | --- | --- | --- |
-| GRP-01 获取客户群列表 | POST /cgi-bin/externalcontact/groupchat/list | 权限类别：自建+客户联系；客户联系 secret；客户群读取；自建应用须为可调用接口的应用；第三方与代开发需「客户基础信息」；群主须在应用可见范围内 | 受 90312 基础频控约束；limit 取值 1 至 1000；未指定 owner_filter 且可见范围超过 1000 人群主时返回错误码 81017；旧版 offset 加分页上限 5 万将废弃 | 客户联系→加入可调用接口的应用→群范围可见范围→配置企业可信IP | chat_id、status（群跟进状态）；不返回成员资料 | CRM 联系人客户群对象；管家群运营台账；资源对接群清单 |
-| GRP-02 获取客户群详情 | POST /cgi-bin/externalcontact/groupchat/get | 权限类别：自建+客户联系；客户联系 secret；客户群读取；自建应用口径同 GRP-01；群主须在应用可见范围内 | 受 90312 基础频控约束；群变更后部分字段异步更新，需重试拉取 | 同 GRP-01（客户联系→加入可调用接口的应用→配置企业可信IP→群范围）；need_name 为 1 时才返回成员昵称 | chat_id、name、owner、notice、member_list（userid、type、unionid、join_time、join_scene、group_nickname、name）、admin_list、member_version | 管家群画像；员工 AI 助手群摘要（仅元数据）；资源对接群成员清单 |
+| GRP-01 获取客户群列表 | POST /cgi-bin/externalcontact/groupchat/list | 权限类别：自建+客户联系；客户联系 secret；客户群读取；自建应用须为可调用接口的应用；第三方与代开发需「客户基础信息」；群主须在应用可见范围内 | 600 次/分钟；单页 limit 1–1000 | 客户联系→加入可调用接口的应用→群范围可见范围→配置企业可信IP | chat_id、status（群跟进状态）；不返回成员资料 | CRM 联系人客户群对象；管家群运营台账；资源对接群清单 |
+| GRP-02 获取客户群详情 | POST /cgi-bin/externalcontact/groupchat/get | 权限类别：自建+客户联系；客户联系 secret；客户群读取；自建应用口径同 GRP-01；群主须在应用可见范围内 | 600 次/分钟；单页 limit 1–1000 | 同 GRP-01（客户联系→加入可调用接口的应用→配置企业可信IP→群范围）；need_name 为 1 时才返回成员昵称 | chat_id、name、owner、notice、member_list（userid、type、unionid、join_time、join_scene、group_nickname、name）、admin_list、member_version | 管家群画像；员工 AI 助手群摘要（仅元数据）；资源对接群成员清单 |
 
 ## 6. 会话内容存档（专项）
 
@@ -75,7 +77,7 @@ AR 不是普通 HTTP 能力：官方只提供会话内容存档 SDK，`GetChatDa
 
 | 能力名 | 接口路径 | 所需权限 | 调用频率限制 | 管理后台配置 | 个人信息字段 | 对接点 |
 | --- | --- | --- | --- | --- | --- | --- |
-| AR 会话内容存档（SDK） | 企业微信侧：官方会话存档 SDK `GetChatData(seq, limit, proxy, passwd, timeout)`（C++ 为 `GetChatData(sdk, seq, limit, proxy, passwd, timeout, out)`，无公开 HTTP cgi）拉取密文，`DecryptData` 解密；本系统：POST /api/archive/messages 落库 | 权限类别：存档；存档 secret；会话内容读取；需单独购买会话内容存档版本（办公版、服务版、企业版）并使用会话存档 secret；仅开启范围内成员可被拉取；需 RSA 私钥解密 | 单次不超过 1000 条；仅可拉取最近 5 天数据；同意状态查询单次不超过 100 条；错误码 10009 为 IP 非法、10010 为数据过期 | 管理工具-会话内容存档→开通→设置开启范围（成员、部门、标签）→配置企业可信IP（存档应用）→上传 RSA2048 公钥；员工客户端不低于 2.8.9；官方 SDK 部署在客户自有服务器 | 员工个人知情同意（逐员工告知、可撤回；撤回停采）；员工：userid、姓名、部门；外部：external_userid、客户名、备注；内容：文本、语音转文本、文件、图片，含敏感词命中 | 二期决策项，一期不对接；若纳入仅供管家服务质检离线使用，需单独授权与加密存储 |
+| AR 会话内容存档（SDK） | 企业微信侧：官方会话存档 SDK `GetChatData(seq, limit, proxy, passwd, timeout)`（C++ 为 `GetChatData(sdk, seq, limit, proxy, passwd, timeout, out)`，无公开 HTTP cgi）拉取密文，`DecryptData` 解密；本系统：POST /api/archive/messages 落库 | 权限类别：存档；存档 secret；会话内容读取；需单独购买会话内容存档版本（办公版、服务版、企业版）并使用会话存档 secret；仅开启范围内成员可被拉取；需 RSA 私钥解密 | 600 次/分钟（企业级，超限返回 90312） | 管理工具-会话内容存档→开通→设置开启范围（成员、部门、标签）→配置企业可信IP（存档应用）→上传 RSA2048 公钥；员工客户端不低于 2.8.9；官方 SDK 部署在客户自有服务器 | 员工个人知情同意（逐员工告知、可撤回；撤回停采）；员工：userid、姓名、部门；外部：external_userid、客户名、备注；内容：文本、语音转文本、文件、图片，含敏感词命中 | 二期决策项，一期不对接；若纳入仅供管家服务质检离线使用，需单独授权与加密存储 |
 
 ## 7. 官方文档链接与查阅日期（AC2 独立表）
 

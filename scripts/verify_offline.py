@@ -227,6 +227,7 @@ def main(argv=None):
     grp_bad = 0
     ec_group_bad = 0
     ar_sdk_bad = 0
+    freq_bad = 0
     for id_value, cells in rows:
         if id_value in seen:
             dup += 1
@@ -275,6 +276,9 @@ def main(argv=None):
         if id_value in ("TB-01", "TB-02") and "客户联系" not in cells[PERM_COL]:
             col_bad["perm"] += 1
             sys.stderr.write("[verify_offline] 列 perm 格式不合格: " + id_value + "（聊天工具栏须标客户联系）\n")
+        if (id_value.startswith(("CT-", "EC-", "GRP-")) or id_value == "AR") and ("次/分钟" not in cells[FREQ_COL] or cells[FREQ_COL].strip() == "90312"):
+            freq_bad += 1
+            sys.stderr.write("[verify_offline] 频率列缺明确值: " + id_value + "\n")
         if id_value.split("-")[0] not in IP_EXEMPT and IP_ANCHOR not in cells[CFG_COL]:
             cfg_no_ip += 1
             sys.stderr.write("[verify_offline] 配置栏缺企业可信IP: " + id_value + "\n")
@@ -341,12 +345,13 @@ def main(argv=None):
         and ar_section == 1
         and grp_under_ec == 1
         and grp_own_cat == 0
+        and freq_bad == 0
     )
 
     summary = (
         "rows={0} cols={1} missing={2} col_bad={3} path_mix={4} dup={5} cfg_ip={6} name_bad={7} "
         "link_rows={8} link_missing={9} link_bad={10} link_dup={11} link_date_bad={12} link_doc_mismatch={13} "
-        "link_cover={14}/{15} perm_enum={16} ar_bad={17} pii_thin={18} merged={19} cat6={20} grp={21} ec_group={22} ar_sdk={23} json_bad={24} ar_section={25} grp_under_ec={26} grp_own_cat={27} result={28}"
+        "link_cover={14}/{15} perm_enum={16} ar_bad={17} pii_thin={18} merged={19} categories=6 grp={21} ec_group={22} ar_sdk={23} json_bad={24} ar_section={25} grp_under_ec={26} grp_own_cat={27} freq_bad={28} result={29}"
     ).format(
         len(rows),
         EXPECTED_COLS,
@@ -376,6 +381,7 @@ def main(argv=None):
         ar_section,
         grp_under_ec,
         grp_own_cat,
+        freq_bad,
         "PASS" if passed else "FAIL",
     )
 
