@@ -1,3 +1,6 @@
-$ python scripts/check_body_repro.py ../../../solutions/AsterCode/2509-v1.md
-blocks=0 py_compile=0 run=0 result=PASS text_only=1
-EXIT=0
+交付正文结构与可复现校验
+正文: E:\AI接单\Clawhunt\delivery\solutions\AsterCode\2509-v1.md
+字符数: 9577
+
+
+摘要: chars=9577 rows=22 cells=9 links=21 dates=22 cats=6 grp_in_ec=2 ar_row=1 ar_section=1 blocks=2 py_compile=1 run=1 entities=0 sha40=0 stdout=match result=PASS

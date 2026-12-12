@@ -1,5 +1,5 @@
 官方文档链接可达性检查
-扫描文件: README.md docs/capability-matrix.md docs/phase2-scope.md docs/session-archive.md docs/stub-contract.md
+扫描文件: README.md docs/capability-matrix.md docs/phase2-scope.md docs/preview-auth.md docs/session-archive.md docs/stub-contract.md
 链接数量: 23
 
 [200] https://developer.work.weixin.qq.com/document/path/91039 | 获取access_token - 文档 - 企业微信开发者中心
@@ -9,13 +9,13 @@
 [200] https://developer.work.weixin.qq.com/document/path/92113 | 获取客户列表 - 文档 - 企业微信开发者中心
 [200] https://developer.work.weixin.qq.com/document/path/92114 | 获取客户详情 - 文档 - 企业微信开发者中心
 [200] https://developer.work.weixin.qq.com/document/path/92117 | 管理企业标签 - 文档 - 企业微信开发者中心
+[200] https://developer.work.weixin.qq.com/document/path/92118 | 编辑客户企业标签 - 文档 - 企业微信开发者中心
 [200] https://developer.work.weixin.qq.com/document/path/92120 | 获取客户群列表 - 文档 - 企业微信开发者中心
 [200] https://developer.work.weixin.qq.com/document/path/92122 | 获取客户群详情 - 文档 - 企业微信开发者中心
 [200] https://developer.work.weixin.qq.com/document/path/90236 | 发送应用消息 - 文档 - 企业微信开发者中心
 [200] https://developer.work.weixin.qq.com/document/path/101032 | 模板卡片类型 - 文档 - 企业微信开发者中心
 [200] https://developer.work.weixin.qq.com/document/path/94888 | 更新模版卡片消息 - 文档 - 企业微信开发者中心
 [200] https://developer.work.weixin.qq.com/document/path/91789 | 聊天工具栏接口 - 文档 - 企业微信开发者中心
-[200] https://developer.work.weixin.qq.com/document/path/100746 | 获取当前客户ID - 文档 - 企业微信开发者中心
 [200] https://developer.work.weixin.qq.com/document/path/90930 | 回调配置 - 文档 - 企业微信开发者中心
 [200] https://developer.work.weixin.qq.com/document/path/90970 | 成员变更通知 - 文档 - 企业微信开发者中心
 [200] https://developer.work.weixin.qq.com/document/path/92130 | 事件格式 - 文档 - 企业微信开发者中心

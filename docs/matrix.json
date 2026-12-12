@@ -1,193 +1,257 @@
 {
-  "rows": [
-    [
-      "AUTH-01 获取 access_token",
-      "`POST /cgi-bin/gettoken?corpid=<corpid>&corpsecret=<corpsecret>`（认证前置：先取 access_token，其余接口依赖它）",
-      "权限类别：自建；自建应用 secret；token 获取；自建应用；每个应用使用独立 secret；仅允许后端调用，禁止下发到前端或客户端",
-      "官方要求缓存复用，不可频繁调用；有效期 expires_in 为 7200 秒，缓存至少保留 512 字节，提前失效需重新获取；整体受 90312 基础频控约束",
-      "应用管理→自建应用→获取 corpid 与 secret（仅展示一次）→配置企业可信IP（仅允许后端出口 IP）→启用应用",
-      "无个人信息",
-      "作为统一令牌网关，供 CRM 联系人同步、员工 AI 助手推送、管家回调服务共用"
-    ],
-    [
-      "CT-01 获取部门列表",
-      "GET /cgi-bin/department/list",
-      "权限类别：通讯录；通讯录 secret；部门读取；自建应用；只需通讯录读取权限，且仅能读取应用可见范围内的部门；自建应用不能编辑通讯录；2022-08-15 后通讯录同步的新 IP 不可调用该接口",
-      "600 次/分钟（企业级，超限返回 90312）",
-      "通讯录→把目标部门加入应用可见范围；若走通讯录同步需在管理工具开启 API 同步→配置企业可信IP",
-      "部门 id、name、name_en、department_leader（负责人 userid）、parentid、order；不含成员敏感字段",
-      "CRM 联系人组织架构树映射为部门；管家按部门分派工单"
-    ],
-    [
-      "CT-02 获取部门成员详情（user/list，按部门批量）",
-      "GET /cgi-bin/user/list?department_id=ID",
-      "权限类别：通讯录；通讯录同步 secret；成员详情读取；自建应用；须具备该部门查看权限；2022-06-20 起，除通讯录同步外，基础应用及新创建的自建应用、代开发应用不再返回头像、性别、手机、邮箱、企业邮箱、二维码、地址",
-      "600 次/分钟（企业级，超限返回 90312）",
-      "应用可见范围包含目标部门；成员完成 OAuth2 网页授权后另调获取访问用户敏感信息接口→配置企业可信IP",
-      "userid、name、department、position、mobile、gender、email、biz_mail、avatar、telephone、address、direct_leader、extattr、external_profile；敏感项默认不返回",
-      "CRM 联系人负责人映射（userid 到员工）；员工 AI 助手通讯录上下文；管家人员选择器"
-    ],
-    [
-      "CT-03 读取成员（user/get，按 userid 单查）",
-      "GET /cgi-bin/user/get?userid=ID",
-      "权限类别：通讯录；通讯录 secret；成员详情读取；自建应用；须具备该成员查看权限；敏感字段限制同 CT-02，需成员授权后才可获取",
-      "600 次/分钟（企业级，超限返回 90312）",
-      "应用可见范围包含该成员；成员 OAuth2 网页授权→配置可信域名→配置企业可信IP",
-      "userid、name、department、position、mobile、gender、email、biz_mail、avatar、thumb_avatar、telephone、address、qr_code、extattr、external_profile",
-      "管家查看对接人名片；员工 AI 助手生成话术建议；CRM 联系人画像"
-    ],
-    [
-      "EC-01 获取客户列表",
-      "GET /cgi-bin/externalcontact/list?userid=ID",
-      "权限类别：自建+客户联系；客户联系 secret；外部联系人列表读取；自建应用须加入「客户联系-可调用接口的应用」；代开发与第三方应用需「客户基础信息」权限；仅返回可见范围内已配置客户联系功能的成员；2023-12-01 起不再支持系统应用 secret（存量除外）",
-      "600 次/分钟（企业级，超限返回 90312）",
-      "客户与上下游-客户联系→配置使用范围→加入可调用接口的应用→获取客户联系 secret→配置企业可信IP→成员开启客户联系功能",
-      "external_userid（外部联系人标识）；不返回姓名、手机号等资料",
-      "CRM 联系人外部身份主键；管家按跟进人聚合客户"
-    ],
-    [
-      "EC-02 获取客户详情",
-      "GET /cgi-bin/externalcontact/get?external_userid=ID&cursor=CURSOR",
-      "权限类别：自建+客户联系；客户联系 secret；外部联系人详情读取；自建应用口径同 EC-01；仅可见范围内成员；单个客户跟进人超过 500 人时需使用 cursor 分页；属客户联系接口族",
-      "600 次/分钟（企业级，超限返回 90312）",
-      "同 EC-01；客户联系 secret→配置企业可信IP",
-      "external_userid、name（客户名）、mobile（客户手机号）、avatar、type、gender、unionid、corp_name、corp_full_name、position、follow_user（含 userid、remark、description、tags、remark_mobiles、add_way、oper_userid）、external_profile",
-      "CRM 联系人卡片与企业标签；员工 AI 助手客户摘要；管家服务档案；商机流转跟进"
-    ],
-    [
-      "EC-03 获取企业标签列表",
-      "POST /cgi-bin/externalcontact/get_corp_tag_list",
-      "权限类别：自建+客户联系；客户联系 secret；企业标签读取；自建应用须为可调用接口的应用；代开发应用需「管理企业客户标签」权限；应用只能修改或删除本企业内本应用创建的标签；属客户联系接口族",
-      "600 次/分钟（企业级，超限返回 90312）",
-      "客户联系→维护企业标签库→加入可调用接口的应用→配置企业可信IP",
-      "tag_group 的 group_id、name、create_time、order；tag 的 id、name、order、deleted；标签本身不含个人信息",
-      "CRM 联系人会员等级与行业标签映射；管家服务分层；知识库与 SOP 工作台标签口径"
-    ],
-    [
-      "EC-04 添加企业标签",
-      "POST /cgi-bin/externalcontact/add_corp_tag",
-      "权限类别：自建+客户联系；客户联系 secret；企业标签新增；自建应用须为可调用接口的应用；代开发应用需「管理企业客户标签」权限；应用只能修改或删除本企业内本应用创建的标签；新增标签计入每企业 1 万个上限；属客户联系接口族",
-      "600 次/分钟（企业级，超限返回 90312）",
-      "客户联系→维护企业标签库→加入可调用接口的应用→配置企业可信IP",
-      "新建 tag_group 与 tag 的 id、name、order；标签本身不含个人信息",
-      "CRM 联系人标签映射写入；管家服务分层落库"
-    ],
-    [
-      "EC-05 编辑企业标签",
-      "POST /cgi-bin/externalcontact/edit_corp_tag",
-      "权限类别：自建+客户联系；客户联系 secret；企业标签编辑；自建应用须为可调用接口的应用；代开发应用需「管理企业客户标签」权限；应用只能修改或删除本企业内本应用创建的标签；属客户联系接口族",
-      "600 次/分钟（企业级，超限返回 90312）",
-      "客户联系→维护企业标签库→加入可调用接口的应用→配置企业可信IP",
-      "被修改的 tag id、name、order 与所属 group_id",
-      "CRM 联系人标签改名与排序同步"
-    ],
-    [
-      "EC-06 删除企业标签",
-      "POST /cgi-bin/externalcontact/del_corp_tag",
-      "权限类别：自建+客户联系；客户联系 secret；企业标签删除；自建应用须为可调用接口的应用；代开发应用需「管理企业客户标签」权限；应用只能修改或删除本企业内本应用创建的标签；属客户联系接口族",
-      "600 次/分钟（企业级，超限返回 90312）",
-      "客户联系→维护企业标签库→加入可调用接口的应用→配置企业可信IP",
-      "被删除的 tag id、所属 group_id；客户身上的关联标签随之解除",
-      "CRM 联系人标签下线与历史数据清理"
-    ],
-    [
-      "EC-07 给客户打标签",
-      "POST /cgi-bin/externalcontact/mark_tag",
-      "权限类别：自建+客户联系；客户联系 secret；标签编辑；自建应用配置到客户联系可调用应用；标签库→可调用应用→企业可信IP",
-      "600 次/分钟（企业级，超限返回 90312）",
-      "客户联系→可调用应用→企业可信IP",
-      "external_userid、tags（客户标签列表）、tag_id、add_tag、del_tag",
-      "CRM 联系人、管家"
-    ],
-    [
-      "MSG-01 发送应用消息",
-      "POST /cgi-bin/message/send",
-      "权限类别：自建；自建应用 secret；应用消息发送；自建应用；需 agentid 与 secret；接收人须在应用可见范围内并具备接口许可",
-      "每应用每天不超过账号上限乘以 200 人次；同一成员不超过 30 次/分钟、1000 次/小时，超出部分直接丢弃；该频控独立于 90312；官方建议避开整点与半点集中发送",
-      "配置应用可见范围与 agentid→配置企业可信IP→卡片交互需配置回调地址",
-      "请求侧 touser、toparty、totag 为 userid、部门 id、标签 id；响应含 msgid、invaliduser、unlicenseduser",
-      "员工 AI 助手推送待办与提醒；管家工单通知；CRM 联系人商机提醒"
-    ],
-    [
-      "MSG-02 模板卡片消息",
-      "POST /cgi-bin/message/send（msgtype=template_card）",
-      "权限类别：自建；自建应用 secret；模板卡片发送；自建应用；按钮交互需配置回调并使用 response_code",
-      "同 MSG-01",
-      "应用可见范围与回调配置→配置企业可信IP→卡片跳转配置可信域名或小程序 appid",
-      "接收人 userid；卡片正文属业务数据，不得写入敏感个人信息",
-      "员工 AI 助手任务卡片（确认、改期）；管家服务评价卡片"
-    ],
-    [
-      "MSG-03 更新模板卡片消息",
-      "POST /cgi-bin/message/update_template_card",
-      "权限类别：自建；自建应用 secret；模板卡片更新；自建应用；response_code 有效期 72 小时且仅可使用一次",
-      "600 次/分钟（企业级，超限返回 90312）；response_code 72 小时有效，并占用 MSG-01 的消息频控额度",
-      "同 MSG-02；配置卡片按钮回调地址→配置企业可信IP",
-      "接收人 userid、response_code、卡片正文（可含姓名）",
-      "管家工单状态回写卡片；员工 AI 助手多轮确认"
-    ],
-    [
-      "TB-01 聊天工具栏入口识别",
-      "企业微信侧无 cgi：JS-SDK 方法 ww.getContext（API 标识：ww.getContext；客户端调用，无服务端 cgi）；本系统服务端对接点 GET /api/crm/contacts/{external_userid}",
-      "权限类别：自建+客户联系；客户联系 secret；工具栏上下文读取；自建应用配置到聊天工具栏（属客户联系能力，需「企业客户权限-客户基础信息」并在管理后台配置了客户联系功能）；应用可见范围；页面需完成 JS-SDK 签名",
-      "jsapi_ticket 每企业每小时不超过 400 次、单应用每小时不超过 100 次",
-      "应用管理→自建应用→聊天工具栏配置页面地址→配置可信域名、JS 安全域名与企业可信IP→开启客户联系功能",
-      "entry 值（single_chat_tools、group_chat_tools 等）；不含个人信息",
-      "企业微信只提供 JS-SDK 会话上下文（ww.getContext）；侧边栏 DOM 与数据由本应用渲染，无服务端渲染接口；管家入口鉴权与 CRM 联系人页面容器由本应用承担"
-    ],
-    [
-      "TB-02 获取当前外部联系人",
-      "企业微信侧无 cgi：JS-SDK 方法 ww.getCurExternalContact（API 标识：ww.getCurExternalContact；仅返回 external_userid）；本系统服务端对接点同上，按会话 org/site 过滤",
-      "权限类别：自建+客户联系；客户联系 secret；外部联系人读取；自建应用须以应用身份注册（属客户联系能力，需「企业客户权限-客户基础信息」）；入口仅限联系人详情页与外部单聊工具栏；营销获客类应用仅能获取其带来的客户",
-      "客户端本地调用，无服务端频控；依赖 jsapi_ticket 签名，签名额度同 TB-01",
-      "配置聊天工具栏与可信域名→配置企业可信IP→应用需具备客户联系权限→开启客户联系功能",
-      "唯一标识 external_userid；当前成员 userid；姓名/手机需另调 EC-02",
-      "企业微信只返回 external_userid；侧边栏 CRM 联系人摘要由本应用经 /api/crm/contacts/{external_userid} 读取渲染；appchat/* 为群聊会话接口，与侧边栏无关"
-    ],
-    [
-      "CB-01 回调配置与加解密",
-      "企业微信侧 POST 推送至本系统回调 URL /wecom/callback（校验 msg_signature、timestamp、nonce）；本系统侧无主动拉取 cgi",
-      "权限类别：自建；自建应用 secret；回调签名校验；自建应用；通讯录回调需通讯录同步或代开发应用能力；客户联系回调需加入可调用接口的应用",
-      "企业微信推送侧控速；企业须在 1 秒内完成 GET 验证响应；事件按官方策略重试",
-      "应用详情→接收消息→设置服务器 URL、Token、EncodingAESKey→配置企业可信IP→开启客户联系回调",
-      "事件体含 userid、ExternalUserID、部门 id、变更类型等，传输过程加密",
-      "CRM 联系人变更订阅；管家工单触发；员工 AI 助手事件总线"
-    ],
-    [
-      "CB-02 成员变更事件",
-      "事件 change_contact：企业微信 POST 至 /wecom/callback（event=change_contact，含 create_user、update_user、delete_user）",
-      "权限类别：通讯录；通讯录同步 secret；成员变更事件读取；通讯录同步助手、代开发自建应用或上游共享应用；自建应用接收需在应用内配置接收消息",
-      "随成员变更推送；2022-08-15 后通讯录助手新配置的 URL 仅回调 UserID 与 Department",
-      "通讯录同步→接收事件服务器→配置回调 URL、Token、EncodingAESKey→配置企业可信IP",
-      "变更前/后 userid、姓名、部门、手机、事件类型、时间戳（事件体含 Mobile/Email/Position）",
-      "CRM 联系人员工主数据增量同步；管家人员异动处理"
-    ],
-    [
-      "CB-03 外部联系人变更事件",
-      "事件 change_external_contact：企业微信 POST 至 /wecom/callback（add、edit、del 等 change_type）",
-      "权限类别：自建+客户联系；客户联系 secret；外部联系人事件读取；自建应用须加入客户联系可调用接口的应用，并开启外部联系人变更回调；代开发需客户基础信息权限",
-      "随事件推送；事件不含聊天内容",
-      "客户联系→接收事件服务器→配置回调 URL、Token、EncodingAESKey→配置企业可信IP→开启外部联系人变更回调",
-      "唯一标识 ExternalUserID；UserID（服务人员）、State、WelcomeCode、变更类型、时间戳；姓名/备注需另调 EC-02",
-      "CRM 联系人自动建档与解绑；管家欢迎语与服务任务"
-    ],
-    [
-      "GRP-01 获取客户群列表",
-      "POST /cgi-bin/externalcontact/groupchat/list",
-      "权限类别：自建+客户联系；客户联系 secret；客户群读取；自建应用须为可调用接口的应用；第三方与代开发需「客户基础信息」；群主须在应用可见范围内",
-      "600 次/分钟；单页 limit 1–1000",
-      "客户联系→加入可调用接口的应用→群范围可见范围→配置企业可信IP",
-      "chat_id、status（群跟进状态）；不返回成员资料",
-      "CRM 联系人客户群对象；管家群运营台账；资源对接群清单"
-    ],
-    [
-      "GRP-02 获取客户群详情",
-      "POST /cgi-bin/externalcontact/groupchat/get",
-      "权限类别：自建+客户联系；客户联系 secret；客户群读取；自建应用口径同 GRP-01；群主须在应用可见范围内",
-      "600 次/分钟；单页 limit 1–1000",
-      "同 GRP-01（客户联系→加入可调用接口的应用→配置企业可信IP→群范围）；need_name 为 1 时才返回成员昵称",
-      "chat_id、name、owner、notice、member_list（userid、type、unionid、join_time、join_scene、group_nickname、name）、admin_list、member_version",
-      "管家群画像；员工 AI 助手群摘要（仅元数据）；资源对接群成员清单"
-    ]
+ "cols": [
+  "编号+能力名",
+  "接口路径",
+  "所需权限",
+  "频率限制",
+  "后台配置",
+  "个人信息字段",
+  "对接点",
+  "官方文档链接",
+  "复核日期"
+ ],
+ "rows": [
+  [
+   "AUTH-01 获取 access_token",
+   "POST /cgi-bin/gettoken",
+   "自建应用 secret；仅后端调用；禁止下发前端",
+   "缓存 7200 秒，提前 5 分钟刷新",
+   "应用管理→自建应用→secret→企业可信IP",
+   "无（仅凭据）",
+   "CRM 联系人/员工 AI 助手/管家",
+   "https://developer.work.weixin.qq.com/document/path/91039",
+   "2026-12-11"
+  ],
+  [
+   "CT-01 获取部门列表",
+   "GET /cgi-bin/department/list",
+   "通讯录 secret；通讯录读取",
+   "600 次/分钟",
+   "可见范围加部门；通讯录同步开 API→企业可信IP",
+   "部门 id/name；负责人 userid",
+   "CRM 联系人；管家",
+   "https://developer.work.weixin.qq.com/document/path/90208",
+   "2026-12-11"
+  ],
+  [
+   "CT-02 获取部门成员详情",
+   "GET /cgi-bin/user/list?department_id=ID",
+   "通讯录 secret；通讯录读取；手机号/邮箱字段权限",
+   "600 次/分钟",
+   "可见范围含部门；勾选手机号/邮箱→企业可信IP",
+   "userid/name/mobile/email/部门/职位",
+   "CRM 联系人；员工 AI 助手",
+   "https://developer.work.weixin.qq.com/document/path/90201",
+   "2026-12-11"
+  ],
+  [
+   "CT-03 读取成员",
+   "GET /cgi-bin/user/get?userid=ID",
+   "通讯录 secret；通讯录读取；手机号/邮箱字段权限",
+   "600 次/分钟",
+   "成员 OAuth2 授权；勾选敏感字段→企业可信IP",
+   "userid/name/mobile/email/职位/地址",
+   "管家；员工 AI 助手",
+   "https://developer.work.weixin.qq.com/document/path/90196",
+   "2026-12-11"
+  ],
+  [
+   "EC-01 获取客户列表",
+   "GET /cgi-bin/externalcontact/list?userid=ID",
+   "客户联系 secret；外部联系人列表读取",
+   "600 次/分钟",
+   "客户联系→可调用应用→企业可信IP",
+   "external_userid",
+   "CRM 联系人；管家",
+   "https://developer.work.weixin.qq.com/document/path/92113",
+   "2026-12-11"
+  ],
+  [
+   "EC-02 获取客户详情",
+   "GET /cgi-bin/externalcontact/get?external_userid=ID",
+   "客户联系 secret；外部联系人详情读取",
+   "600 次/分钟",
+   "同 EC-01；跟进人>500 用 cursor→企业可信IP",
+   "external_userid/name/mobile/remark/tags",
+   "CRM 联系人；员工 AI 助手；管家",
+   "https://developer.work.weixin.qq.com/document/path/92114",
+   "2026-12-11"
+  ],
+  [
+   "EC-03 获取企业标签列表",
+   "POST /cgi-bin/externalcontact/get_corp_tag_list",
+   "客户联系 secret；企业标签读取",
+   "600 次/分钟",
+   "客户联系→维护企业标签库→企业可信IP",
+   "tag id/name/group_id（非个人信息）",
+   "CRM 联系人；知识库与 SOP 工作台",
+   "https://developer.work.weixin.qq.com/document/path/92117",
+   "2026-12-11"
+  ],
+  [
+   "EC-04 添加企业标签",
+   "POST /cgi-bin/externalcontact/add_corp_tag",
+   "客户联系 secret；企业标签新增",
+   "600 次/分钟",
+   "同 EC-03；每企业 1 万上限→企业可信IP",
+   "tag id/name/order（非个人信息）",
+   "CRM 联系人；管家",
+   "https://developer.work.weixin.qq.com/document/path/92117",
+   "2026-12-11"
+  ],
+  [
+   "EC-05 编辑企业标签",
+   "POST /cgi-bin/externalcontact/edit_corp_tag",
+   "客户联系 secret；企业标签编辑",
+   "600 次/分钟",
+   "同 EC-03→企业可信IP",
+   "tag id/name/order（非个人信息）",
+   "CRM 联系人；管家",
+   "https://developer.work.weixin.qq.com/document/path/92117",
+   "2026-12-11"
+  ],
+  [
+   "EC-06 删除企业标签",
+   "POST /cgi-bin/externalcontact/del_corp_tag",
+   "客户联系 secret；企业标签删除",
+   "600 次/分钟",
+   "同 EC-03→企业可信IP",
+   "tag id/group_id（非个人信息）",
+   "CRM 联系人；管家",
+   "https://developer.work.weixin.qq.com/document/path/92117",
+   "2026-12-11"
+  ],
+  [
+   "EC-07 给客户打标签",
+   "POST /cgi-bin/externalcontact/mark_tag",
+   "客户联系 secret；标签编辑",
+   "600 次/分钟",
+   "客户联系→可调用应用→企业可信IP",
+   "external_userid/tags/tag_id",
+   "CRM 联系人；管家",
+   "https://developer.work.weixin.qq.com/document/path/92118",
+   "2026-12-11"
+  ],
+  [
+   "GRP-01 获取客户群列表",
+   "POST /cgi-bin/externalcontact/groupchat/list",
+   "客户联系 secret；客户群读取",
+   "600 次/分钟；limit 1–1000",
+   "可调用应用→群可见范围→企业可信IP",
+   "chat_id/status（不含成员资料）",
+   "CRM 联系人；管家",
+   "https://developer.work.weixin.qq.com/document/path/92120",
+   "2026-12-11"
+  ],
+  [
+   "GRP-02 获取客户群详情",
+   "POST /cgi-bin/externalcontact/groupchat/get",
+   "客户联系 secret；客户群读取",
+   "600 次/分钟；limit 1–1000",
+   "同 GRP-01；need_name=1 才返回昵称→企业可信IP",
+   "chat_id/name/owner/member_list nickname",
+   "管家；资源对接",
+   "https://developer.work.weixin.qq.com/document/path/92122",
+   "2026-12-11"
+  ],
+  [
+   "MSG-01 发送应用消息",
+   "POST /cgi-bin/message/send",
+   "自建应用 secret；应用消息发送",
+   "30 次/分钟/成员；1000 次/小时",
+   "可见范围+agentid→企业可信IP",
+   "touser userid；消息内容",
+   "员工 AI 助手；管家",
+   "https://developer.work.weixin.qq.com/document/path/90236",
+   "2026-12-11"
+  ],
+  [
+   "MSG-02 模板卡片消息",
+   "POST /cgi-bin/message/send?msgtype=template_card",
+   "自建应用 secret；模板卡片发送",
+   "同 MSG-01",
+   "回调地址+可信域名→企业可信IP",
+   "接收人 userid；卡片正文",
+   "员工 AI 助手；管家",
+   "https://developer.work.weixin.qq.com/document/path/101032",
+   "2026-12-11"
+  ],
+  [
+   "MSG-03 更新模板卡片消息",
+   "POST /cgi-bin/message/update_template_card",
+   "自建应用 secret；模板卡片更新",
+   "600 次/分钟；response_code 72 小时一次性",
+   "卡片回调地址→企业可信IP",
+   "接收人 userid/response_code/卡片正文",
+   "管家；员工 AI 助手",
+   "https://developer.work.weixin.qq.com/document/path/94888",
+   "2026-12-11"
+  ],
+  [
+   "TB-01 聊天工具栏入口识别",
+   "JS-SDK ww.getContext；本系统 GET /api/crm/contacts/{id}",
+   "客户联系 secret；工具栏上下文读取",
+   "jsapi_ticket 400 次/小时/企业",
+   "工具栏页面地址→可信域名+JS 安全域名",
+   "entry；成员 userid",
+   "管家",
+   "https://developer.work.weixin.qq.com/document/path/91789",
+   "2026-12-11"
+  ],
+  [
+   "TB-02 获取当前外部联系人",
+   "JS-SDK ww.getCurExternalContact；本系统 GET /api/crm/contacts/{id}",
+   "客户联系 secret；外部联系人读取",
+   "前端本地无频控；后端 60 次/分钟",
+   "工具栏入口配置→可信域名",
+   "external_userid；姓名/手机另调 EC-02",
+   "CRM 联系人",
+   "无官方文档（自研接口桩）·JS-SDK 获取当前客户ID 见 100746",
+   "2026-12-11"
+  ],
+  [
+   "CB-01 回调配置与加解密",
+   "企业微信 POST /wecom/callback（msg_signature 校验）",
+   "自建应用 secret；回调签名校验",
+   "1 秒内响应；事件重试",
+   "接收消息→URL/Token/EncodingAESKey→企业可信IP",
+   "MsgId/userid/ExternalUserID（密文）",
+   "CRM 联系人；管家",
+   "https://developer.work.weixin.qq.com/document/path/90930",
+   "2026-12-11"
+  ],
+  [
+   "CB-02 成员变更事件",
+   "POST /wecom/callback?event=change_contact",
+   "通讯录 secret；成员变更事件",
+   "事件推送（无固定）",
+   "通讯录同步→接收事件服务器→企业可信IP",
+   "变更前后 userid/姓名/部门/手机",
+   "CRM 联系人；管家",
+   "https://developer.work.weixin.qq.com/document/path/90970",
+   "2026-12-11"
+  ],
+  [
+   "CB-03 外部联系人变更事件",
+   "POST /wecom/callback?change_external_contact",
+   "客户联系 secret；外部联系人事件",
+   "事件推送（无固定）",
+   "客户联系→接收事件服务器→企业可信IP",
+   "ExternalUserID/UserID/State/变更类型",
+   "CRM 联系人；管家",
+   "https://developer.work.weixin.qq.com/document/path/92130",
+   "2026-12-11"
+  ],
+  [
+   "AR-01 会话内容存档",
+   "SDK GetChatData+DecryptData；本系统 POST /api/archive/messages",
+   "存档 secret；存档版本；SDK 代理",
+   "SDK 分页拉取（limit≤1000）",
+   "购买存档→部署代理→设密码→传 RSA 公钥→企业可信IP",
+   "员工：userid/姓名；外部：external_userid/客户名；内容：文本/语音/文件",
+   "CRM 联系人；管家",
+   "https://developer.work.weixin.qq.com/document/path/91774",
+   "2026-12-11"
   ]
+ ]
 }

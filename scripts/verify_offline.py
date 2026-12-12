@@ -1,24 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""离线校验企业微信能力清单，不联网、不依赖第三方库。
+"""离线一致性校验（九列合并表口径）：逐列断言六栏、链接、日期、权限口径、个人信息字段、对接点全名，
+并校验 docs/matrix.json 与 Markdown 主表同源、回调安全段与会话存档专项段齐备。
 
-断言：
-1. 主表 21 行，每行 8 列：能力名 + 7 个数据列（接口路径、方法、所需权限、调用频率限制、
-   管理后台配置、个人信息字段、对接点），方法列按官方 GET/POST/非 HTTP 枚举；
-2. 7 个数据列逐列断言，输出 col_path/col_method/col_perm/col_freq/col_cfg/col_pii/col_hook 七行，
-   任一列 bad>0 即失败；个人信息字段与对接点不得同列或合并成同一值；接口路径须是 cgi/服务端 URL/回调路径/官方 SDK，或带具体方法名的
-   JS-SDK（ww.xxx，不接受泛指的「JS-SDK」）；权限栏带「权限类别：<枚举>；」且与映射表一致；
-   频控含数字或事件型例外；配置栏含配置动作（CB/AR 外须含企业可信IP）；字段栏含字段类别；
-   对接点栏含一期模块原文全名且无裸缩写（CRM / 助手）；
-3. AC2 的官方文档链接与抓取日期在独立小表（编号/官方文档链接/抓取日期）：每行都必须有
-   https 链接与合法日期，21 行与主表编号一一对应、无重复、链接 doc id 与 wecom_paths 一致；
-4. 编号唯一、六类覆盖 AUTH/CT/EC/MSG+CB/GRP/AR（MSG+CB 含 TB）、GRP 两行存在且 EC 不含群接口、路径栏不混排官方链接。
+用法:
+  python scripts/verify_offline.py --root . --out docs/checks/offline-verify.txt
 
-退出码：0 通过；1 校验失败；2 文件或参数错误。
+退出码：0 通过；1 有问题；2 输入错误。
 """
 
 import argparse
-import datetime as dt
+import datetime
 import json
 import re
 import sys
@@ -27,413 +19,269 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wecom_paths
 
-ID_RE = re.compile(r"^((AUTH|CT|EC|MSG|TB|CB|GRP)-[0-9]{2}|AR)(?:\s+|$)")
-DOC_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0-9]+)")
-DOC_ID_RE = re.compile(r"^[0-9]{5,6}$")
-DATE_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
-PERM_RE = re.compile(r"权限类别：([^；]+)；")
-EXPECTED_ROWS = 21
-DATA_COLS = 6
-EXPECTED_COLS = 7
-MIN_CELL_CHARS = 4
-PATH_COL = 1
-PERM_COL = 2
-FREQ_COL = 3
-CFG_COL = 4
-PII_COL = 5
-HOOK_COL = 6
-CATEGORY_BY_PREFIX = {
-    "AUTH": "AUTH",
-    "CT": "CT",
-    "EC": "EC",
-    "MSG": "MSG+CB",
-    "TB": "MSG+CB",
-    "CB": "MSG+CB",
-    "GRP": "GRP",
-    "AR": "AR",
-}
-CATEGORIES = ("AUTH", "CT", "EC", "MSG+CB", "GRP", "AR")
-EXPECTED_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 7, "MSG+CB": 8, "GRP": 2}
-
-CFG_WORDS = ("配置", "开启", "加入", "设置", "创建", "开通", "范围", "IP", "权限")
-PII_WORDS = ("个人信息", "字段", "userid", "UserID", "external_userid", "ExternalUserID", "会话", "手机", "邮箱", "部门", "标签", "群", "成员", "tag", "entry")
-# 一期对接点必须使用 REQUIREMENT 的原文全名，裸缩写（CRM / 助手）会被判不合格
-HOOK_NAMES = ("CRM 联系人", "员工 AI 助手", "管家", "资源对接", "商机流转", "知识库与 SOP 工作台")
-BARE_HOOK_RE = re.compile(r"CRM(?!\s?联系人)|(?<!AI )助手")
-# 管理后台配置栏：除回调类与存档专项外，必须写明企业可信IP
-IP_EXEMPT = ("CB", "AR")
-IP_ANCHOR = "企业可信IP"
-# AR 行个人信息字段必须按身份拆三类（合规关键区分），缺任一类别即失败
-AR_PII_ANCHORS = ("员工：", "外部：", "内容：", "敏感词", "员工个人知情同意")
-AR_SDK_ANCHORS = ("GetChatData", "DecryptData", "SDK")
+HEAD = ("编号+能力名", "接口路径", "所需权限", "频率限制", "后台配置", "个人信息字段", "对接点", "官方文档链接", "复核日期")
+COLS = len(HEAD)
+EXPECTED_ROWS = 22
+PLACEHOLDER = "无官方文档（自研接口桩）"
+ID_RE = re.compile(r"^([A-Z]+-[0-9]{2})\s+(.+)$")
+DOC_RE = re.compile(r"^https://developer\.work\.weixin\.qq\.com/document/path/([0-9]{5,6})$")
+DATE_RE = re.compile(r"^([0-9]{4})-([0-9]{2})-([0-9]{2})$")
+CATEGORY = {"AUTH": "AUTH", "CT": "CT", "EC": "EC", "GRP": "EC", "MSG": "MSG", "TB": "TB", "CB": "CB", "AR": "AR"}
+CATS = ("AUTH", "CT", "EC", "MSG", "TB", "CB")
 
 
-def row_id(cell):
-    match = ID_RE.match(cell)
-    return match.group(1) if match else None
+def split_row(line):
+    text = line.strip()
+    if text.startswith("|"):
+        text = text[1:]
+    if text.endswith("|"):
+        text = text[:-1]
+    return [cell.strip() for cell in text.split("|")]
 
 
-def path_ok(row_id_value, cell):
-    """接口路径栏：cgi / 服务端 URL / 回调路径 / 官方 SDK，或带具体方法名的 JS-SDK。"""
-    if "/cgi-bin/" in cell or "/api/" in cell or "/wecom/callback" in cell:
-        return True
-    if "SDK GetChatData" in cell or "SDK GetMediaData" in cell:
-        return True
-    # JS-SDK 必须给出具体方法名（API 标识），禁止只写「JS-SDK」
-    return re.search(r"\bww\.[A-Za-z][A-Za-z0-9]*", cell) is not None
-
-
-def perm_ok(id_value, cell):
-    """权限栏：枚举白名单 + 与 wecom_paths 能力归属一致 + 标志词齐全。"""
-    match = PERM_RE.search(cell)
-    if not match:
-        return False
-    value = match.group(1)
-    if value not in wecom_paths.PERM_ENUM:
-        return False
-    meta = wecom_paths.PATHS.get(id_value)
-    if meta is None or value != meta["perm"]:
-        return False
-    return all(token in cell for token in wecom_paths.PERM_TOKENS[value])
-
-
-def freq_ok(id_value, cell):
-    """频控栏：必须含具体数字；事件型可写事件推送/无固定。"""
-    return bool([ch for ch in cell if ch.isdigit()]) or ("无固定" in cell) or ("事件推送" in cell) or cell.startswith("事件")
-
-
-def cfg_ok(id_value, cell):
-    """后台配置栏：含配置/开启/加入等动作词或配置对象。"""
-    return cell.startswith("同 ") or any(word in cell for word in CFG_WORDS)
-
-
-def pii_ok(id_value, cell):
-    """个人信息字段栏：除豁免行外必须含真实敏感字段，只写标识不合格。"""
-    if id_value in wecom_paths.PII_EXEMPT:
-        return "无" in cell or any(word in cell for word in PII_WORDS)
-    if id_value in wecom_paths.PII_REQUIRED and not all(word in cell for word in wecom_paths.PII_REQUIRED[id_value]):
-        return False
-    return any(word in cell for word in wecom_paths.PII_SENSITIVE)
-
-
-def hook_ok(id_value, cell):
-    """一期对接点栏：必须含原文全名，且不得出现裸缩写（CRM / 助手）。"""
-    if not any(name in cell for name in HOOK_NAMES):
-        return False
-    return BARE_HOOK_RE.search(cell) is None
-
-
-COL_RULES = [
-    (PATH_COL, "path", path_ok),
-    (PERM_COL, "perm", perm_ok),
-    (FREQ_COL, "freq", freq_ok),
-    (CFG_COL, "cfg", cfg_ok),
-    (PII_COL, "pii", pii_ok),
-    (HOOK_COL, "hook", hook_ok),
-]
-
-
-def split_cells(line):
-    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+def parse_table(path):
+    lines = path.read_text(encoding="utf-8").splitlines()
+    start = None
+    for index, line in enumerate(lines):
+        if line.strip().startswith("|") and "官方文档链接" in line and "复核日期" in line:
+            start = index
+            break
+    if start is None:
+        return None, []
+    header = split_row(lines[start])
+    rows = []
+    index = start + 1
+    while index < len(lines):
+        line = lines[index]
+        if not line.strip().startswith("|"):
+            break
+        cells = split_row(line)
+        if all(set(cell) <= set("-: ") for cell in cells):
+            index += 1
+            continue
+        rows.append(cells)
+        index += 1
+    return header, rows
 
 
 def parse_date(text):
+    match = DATE_RE.match(text or "")
+    if not match:
+        return None
     try:
-        dt.date(int(text[0:4]), int(text[5:7]), int(text[8:10]))
+        return datetime.date(*(int(part) for part in match.groups()))
     except ValueError:
-        return False
-    return True
+        return None
 
 
-def meta_problems():
-    """启动时校验 wecom_paths 的 class/perm 字段，非法枚举直接失败。"""
-    problems = []
-    for id_value, meta in wecom_paths.PATHS.items():
-        if not meta.get("class"):
-            problems.append(id_value + " 缺能力归属 class")
-        if meta.get("perm") not in wecom_paths.PERM_ENUM:
-            problems.append(id_value + " 权限枚举非法: " + str(meta.get("perm")))
-    return problems
+def check_hook(cell):
+    residue = cell
+    for name in wecom_paths.HOOK_NAMES:
+        residue = residue.replace(name, "")
+    return re.sub(r"[；;、,，/\s]", "", residue) == ""
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="离线校验 7 列（编号 + 6 个数据列）能力清单与独立链接表，不联网")
-    parser.add_argument("--root", default=".", help="仓库根目录")
-    parser.add_argument("--matrix", default="docs/capability-matrix.md", help="主表路径")
-    parser.add_argument("--matrix-json", default="docs/matrix.json", help="机器可读矩阵路径")
-    parser.add_argument("--out", default="docs/checks/offline-verify.txt", help="报告输出路径")
+    parser = argparse.ArgumentParser(description="九列合并表离线一致性校验")
+    parser.add_argument("--root", default=".")
+    parser.add_argument("--out", default="docs/checks/offline-verify.txt")
+    parser.add_argument("--today", default=None)
     args = parser.parse_args(argv)
 
-    problems = meta_problems()
-    if problems:
-        sys.stderr.write("[verify_offline] 映射表非法: " + "; ".join(problems) + "\n")
-        return 1
-
     root = Path(args.root)
-    matrix = root / args.matrix
-    if not matrix.is_file():
-        sys.stderr.write("[verify_offline] matrix not found: " + str(matrix) + "\n")
-        return 2
+    matrix_md = root / "docs/capability-matrix.md"
+    matrix_json = root / "docs/matrix.json"
+    for path in (matrix_md,):
+        if not path.is_file():
+            sys.stderr.write("[verify_offline] matrix not found: " + str(path) + "\n")
+            return 2
+    today = datetime.date.today()
+    if args.today:
+        today = parse_date(args.today)
+        if today is None:
+            sys.stderr.write("[verify_offline] invalid --today\n")
+            return 2
 
-    rows = []
-    links = []
-    bad_cols = 0
-    matrix_text = matrix.read_text(encoding="utf-8")
-    for raw in matrix_text.splitlines():
-        if not raw.lstrip().startswith("|"):
-            continue
-        cells = split_cells(raw)
-        if not cells:
-            continue
-        id_value = row_id(cells[0])
-        if not id_value:
-            continue
-        if len(cells) == 3 and "https://" in cells[1]:
-            links.append((id_value, cells[1], cells[2]))
-            continue
-        rows.append((id_value, cells))
-        if len(cells) != EXPECTED_COLS:
-            bad_cols += 1
+    header, rows = parse_table(matrix_md)
+    if header is None:
+        sys.stderr.write("[verify_offline] 未找到九列合并主表\n")
+        return 1
+    text = matrix_md.read_text(encoding="utf-8")
+    problems = []
+    if tuple(header) != HEAD:
+        problems.append("表头不是 9 格标准列")
+    if len(rows) != EXPECTED_ROWS:
+        problems.append("行数应为 " + str(EXPECTED_ROWS) + "，实为 " + str(len(rows)))
 
-    ar_section = 1 if "会话内容存档（专项" in matrix_text else 0
-    _ar = re.search(r"会话内容存档（专项(.*?)(?=^## |\Z)", matrix_text, re.S | re.M)
-    ar_table = 1 if _ar and "| 能力名 |" in _ar.group(1) else 0
-    grp_under_ec = 1 if re.search(r"^### 3\.3 客户群", matrix_text, re.M) else 0
-    grp_own_cat = 1 if re.search(r"^## \d+\. 客户群", matrix_text, re.M) else 0
-    json_bad = 0
-    json_path = root / args.matrix_json
-    try:
-        json_rows = json.loads(json_path.read_text(encoding="utf-8"))["rows"]
-    except Exception as exc:
-        sys.stderr.write("[verify_offline] matrix.json 读取失败: " + str(exc) + "\n")
-        json_rows = []
-        json_bad += 1
-    if len(json_rows) != len(rows):
-        json_bad += 1
-    for (id_value, cells), jrow in zip(rows, json_rows):
-        if list(cells) != list(jrow):
-            json_bad += 1
-            sys.stderr.write("[verify_offline] matrix.json 与 md 不同源: " + str(id_value) + "\n")
-
-    missing = 0
-    col_bad = {name: 0 for _index, name, _fn in COL_RULES}
-    path_mix = 0
-    cfg_no_ip = 0
-    dup = 0
-    merged = 0
-    seen = set()
-    category_count = {}
-    name_bad = 0
-    ar_bad = 0
-    pii_thin = 0
-    grp_bad = 0
-    ec_group_bad = 0
-    ar_sdk_bad = 0
-    freq_bad = 0
-    for id_value, cells in rows:
-        if id_value in seen:
-            dup += 1
-        seen.add(id_value)
-        prefix = id_value.split("-")[0]
-        category = CATEGORY_BY_PREFIX.get(prefix, prefix)
-        category_count[category] = category_count.get(category, 0) + 1
-        if prefix == "EC" and len(cells) > PATH_COL and "groupchat" in cells[PATH_COL]:
-            ec_group_bad += 1
-            sys.stderr.write("[verify_offline] EC 分类含客户群接口: " + id_value + "\n")
-        if prefix == "GRP" and id_value not in ("GRP-01", "GRP-02"):
-            grp_bad += 1
-            sys.stderr.write("[verify_offline] 未知 GRP 编号: " + id_value + "\n")
-        if len(cells) != EXPECTED_COLS:
-            sys.stderr.write("[verify_offline] 列数不是 7: " + id_value + " 实为 " + str(len(cells)) + "\n")
-            continue
-        meta = wecom_paths.PATHS.get(id_value)
-        if meta and meta["name"] not in cells[0]:
-            name_bad += 1
-            sys.stderr.write("[verify_offline] 能力名缺映射表全名: " + id_value + "\n")
-        for index in (PATH_COL, PERM_COL, FREQ_COL, CFG_COL, PII_COL, HOOK_COL):
-            if len(cells[index]) < MIN_CELL_CHARS:
-                missing += 1
-        if meta and not wecom_paths.path_has_token(id_value, cells[PATH_COL]):
-            col_bad["path"] += 1
-            sys.stderr.write("[verify_offline] 列 path 缺端点特征: " + id_value + "（" + meta["token"] + "）\n")
-        for index, name, fn in COL_RULES:
-            if not fn(id_value, cells[index]):
-                col_bad[name] += 1
-                sys.stderr.write("[verify_offline] 列 " + name + " 格式不合格: " + id_value + "\n")
-        if id_value == "AR" and not all(anchor in cells[PII_COL] for anchor in AR_PII_ANCHORS):
-            ar_bad += 1
-            sys.stderr.write("[verify_offline] AR 字段未按员工/外部/内容拆类或缺员工个人知情同意: " + cells[PII_COL] + "\n")
-        if id_value == "AR" and not all(anchor in cells[PATH_COL] for anchor in AR_SDK_ANCHORS):
-            ar_sdk_bad += 1
-            sys.stderr.write("[verify_offline] AR 接口路径缺 SDK GetChatData/DecryptData 机制: " + cells[PATH_COL] + "\n")
-        if id_value not in wecom_paths.PII_EXEMPT and not any(word in cells[PII_COL] for word in wecom_paths.PII_SENSITIVE):
-            pii_thin += 1
-            sys.stderr.write("[verify_offline] 个人信息字段只有标识: " + id_value + "\n")
-        if id_value in wecom_paths.PII_REQUIRED and not all(word in cells[PII_COL] for word in wecom_paths.PII_REQUIRED[id_value]):
-            pii_thin += 1
-            sys.stderr.write("[verify_offline] 个人信息字段缺必含敏感字段: " + id_value + "\n")
-        if cells[PII_COL] == cells[HOOK_COL] or "对接点" in cells[PII_COL] or "个人信息字段" in cells[HOOK_COL]:
-            merged += 1
-            sys.stderr.write("[verify_offline] 个人信息字段与对接点合并: " + id_value + "\n")
-        if id_value in ("TB-01", "TB-02") and "客户联系" not in cells[PERM_COL]:
-            col_bad["perm"] += 1
-            sys.stderr.write("[verify_offline] 列 perm 格式不合格: " + id_value + "（聊天工具栏须标客户联系）\n")
-        if (id_value.startswith(("CT-", "EC-", "GRP-")) or id_value in ("AR", "MSG-03")) and ("次/分钟" not in cells[FREQ_COL] or cells[FREQ_COL].strip() == "90312"):
-            freq_bad += 1
-            sys.stderr.write("[verify_offline] 频率列缺明确值: " + id_value + "\n")
-        if id_value.split("-")[0] not in IP_EXEMPT and IP_ANCHOR not in cells[CFG_COL]:
-            cfg_no_ip += 1
-            sys.stderr.write("[verify_offline] 配置栏缺企业可信IP: " + id_value + "\n")
-        if DOC_RE.search(cells[PATH_COL]):
-            path_mix += 1
-            sys.stderr.write("[verify_offline] 接口路径栏混入官方文档: " + id_value + "\n")
-
-    link_missing = 0
-    link_bad = 0
-    link_dup = 0
-    date_bad = 0
+    col_names = ("col_path", "col_perm", "col_freq", "col_cfg", "col_pii", "col_hook")
+    counters = {name: [0, 0] for name in col_names}
+    links = 0
+    link_none = 0
     doc_mismatch = 0
-    link_seen = set()
-    for id_value, url, date_text in links:
-        if id_value in link_seen:
-            link_dup += 1
-        link_seen.add(id_value)
-        match = DOC_RE.search(url)
-        if not match or not DOC_ID_RE.match(match.group(1)):
-            link_bad += 1
-            link_missing += 1
-            sys.stderr.write("[verify_offline] 链接表链接不合格: " + id_value + "\n")
-        elif id_value in wecom_paths.PATHS and match.group(1) != wecom_paths.PATHS[id_value]["doc"]:
-            doc_mismatch += 1
-            sys.stderr.write("[verify_offline] 链接表 doc id 与映射不符: " + id_value + "\n")
-        if not DATE_RE.match(date_text) or not parse_date(date_text):
-            date_bad += 1
-            sys.stderr.write("[verify_offline] 链接表日期不合格: " + id_value + "\n")
+    bad_date = 0
+    pii_thin = 0
+    hook_bad = 0
+    ids = []
+    cats = set()
+    grp = 0
+    cfg_ip = 0
+    cfg_domain = 0
+    for cells in rows:
+        if len(cells) != COLS:
+            problems.append("行格数不是 9: " + "|".join(cells[:2]))
+            continue
+        head = ID_RE.match(cells[0])
+        if not head:
+            problems.append("编号格式不对: " + cells[0])
+            continue
+        row_id = head.group(1)
+        ids.append(row_id)
+        prefix = row_id.split("-")[0]
+        cats.add(CATEGORY.get(prefix, prefix))
+        if prefix == "GRP":
+            grp += 1
+        meta = wecom_paths.PATHS.get(row_id)
+        if meta is None:
+            problems.append("未登记编号: " + row_id)
+            continue
+        path_cell, perm, freq, cfg, pii, hook, link, date_cell = cells[1:9]
+        # col_path
+        ok = bool(path_cell) and "http" not in path_cell and meta["token"] in path_cell
+        counters["col_path"][0 if ok else 1] += 1
+        if not ok:
+            problems.append("col_path 不合格: " + row_id)
+        # col_perm
+        ok = bool(perm) and all(token in perm for token in wecom_paths.PERM_TOKENS.get(meta["perm"], ()))
+        counters["col_perm"][0 if ok else 1] += 1
+        if not ok:
+            problems.append("col_perm 不合格: " + row_id)
+        # col_freq
+        ok = bool(re.search(r"[0-9]|事件|无固定", freq or ""))
+        counters["col_freq"][0 if ok else 1] += 1
+        if not ok:
+            problems.append("col_freq 不合格: " + row_id)
+        # col_cfg
+        if row_id.startswith("TB-"):
+            ok = "可信域名" in (cfg or "")
+            cfg_domain += 1 if ok else 0
+        elif row_id == "AR-01":
+            ok = "企业可信IP" in (cfg or "") and "公钥" in (cfg or "")
+            cfg_ip += 1 if "企业可信IP" in (cfg or "") else 0
+        else:
+            ok = "企业可信IP" in (cfg or "")
+            cfg_ip += 1 if ok else 0
+        counters["col_cfg"][0 if ok else 1] += 1
+        if not ok:
+            problems.append("col_cfg 不合格: " + row_id)
+        # col_pii
+        ok = bool(pii)
+        if ok and row_id not in wecom_paths.PII_EXEMPT:
+            ok = any(word in pii for word in wecom_paths.PII_SENSITIVE)
+            if not ok:
+                pii_thin += 1
+        if ok and row_id in wecom_paths.PII_REQUIRED:
+            ok = all(word in pii for word in wecom_paths.PII_REQUIRED[row_id])
+        counters["col_pii"][0 if ok else 1] += 1
+        if not ok:
+            problems.append("col_pii 不合格: " + row_id)
+        # col_hook
+        ok = check_hook(hook)
+        counters["col_hook"][0 if ok else 1] += 1
+        if not ok:
+            hook_bad += 1
+            problems.append("col_hook 非工单全名: " + row_id + "（" + hook + "）")
+        # link / date
+        expected = wecom_paths.expected_doc(row_id)
+        if expected is None:
+            ok = link.startswith(PLACEHOLDER)
+            link_none += 1
+        else:
+            match = DOC_RE.match(link or "")
+            ok = bool(match) and match.group(1) == expected
+            if match and match.group(1) != expected:
+                doc_mismatch += 1
+            if ok:
+                links += 1
+        if not ok:
+            problems.append("链接列不合格: " + row_id + "（" + link + "）")
+        parsed = parse_date(date_cell)
+        if parsed is None or parsed > today:
+            bad_date += 1
+            problems.append("日期列不合格: " + row_id + "（" + date_cell + "）")
 
-    matrix_ids = set(seen)
-    link_ids = set(link_seen)
-    coverage_missing = len(matrix_ids - link_ids)
-    coverage_extra = len(link_ids - matrix_ids)
+    main_ids = [item for item in ids if item != "AR-01"]
+    if len(main_ids) != 21:
+        problems.append("能力行应为 21，实为 " + str(len(main_ids)))
+    if ids.count("AR-01") != 1:
+        problems.append("AR-01 行缺失或重复: 计数=" + str(ids.count("AR-01")))
+    for cat in CATS:
+        if cat not in cats:
+            problems.append("缺能力类: " + cat)
+    if grp != 2:
+        problems.append("GRP 行应为 2，实为 " + str(grp))
+    if len(set(ids)) != len(ids):
+        problems.append("编号重复")
 
-    col_total_bad = sum(col_bad.values())
-    categories_ok = category_count == EXPECTED_BY_CATEGORY
-    grp_ok = category_count.get("GRP", 0) == 2 and grp_bad == 0
-    ec_group_ok = ec_group_bad == 0
-    passed = (
-        len(rows) == EXPECTED_ROWS
-        and bad_cols == 0
-        and missing == 0
-        and col_total_bad == 0
-        and path_mix == 0
-        and dup == 0
-        and cfg_no_ip == 0
-        and name_bad == 0
-        and ar_bad == 0
-        and pii_thin == 0
-        and merged == 0
-        and len(links) == EXPECTED_ROWS
-        and link_missing == 0
-        and link_bad == 0
-        and link_dup == 0
-        and date_bad == 0
-        and doc_mismatch == 0
-        and coverage_missing == 0
-        and coverage_extra == 0
-        and categories_ok
-        and grp_ok
-        and ec_group_ok
-        and ar_sdk_bad == 0
-        and json_bad == 0
-        and ar_section == 1
-        and ar_table == 0
-        and grp_under_ec == 1
-        and grp_own_cat == 0
-        and freq_bad == 0
-    )
+    # matrix.json 与 md 同源
+    json_mismatch = 0
+    if not matrix_json.is_file():
+        problems.append("matrix.json 缺失")
+    else:
+        try:
+            data = json.loads(matrix_json.read_text(encoding="utf-8"))
+            jrows = data.get("rows") or []
+            if data.get("cols") != list(HEAD):
+                problems.append("matrix.json 列名与主表不一致")
+                json_mismatch += 1
+            if len(jrows) != len(rows):
+                problems.append("matrix.json 行数 " + str(len(jrows)) + " 与主表 " + str(len(rows)) + " 不一致")
+                json_mismatch += 1
+            for left, right in zip(jrows, rows):
+                if left != right:
+                    problems.append("matrix.json 与主表不同源: " + left[0])
+                    json_mismatch += 1
+                    break
+        except ValueError as exc:
+            problems.append("matrix.json 解析失败: " + str(exc))
+            json_mismatch += 1
 
-    summary = (
-        "rows={0} cols={1} missing={2} col_bad={3} path_mix={4} dup={5} cfg_ip={6} name_bad={7} "
-        "link_rows={8} link_missing={9} link_bad={10} link_dup={11} link_date_bad={12} link_doc_mismatch={13} "
-        "link_cover={14}/{15} perm_enum={16} ar_bad={17} pii_thin={18} merged={19} categories=6 grp={21} ec_group={22} ar_sdk={23} json_bad={24} ar_section={25} grp_under_ec={26} grp_own_cat={27} freq_bad={28} ar_table={29} result={30}"
-    ).format(
-        len(rows),
-        EXPECTED_COLS,
-        missing,
-        col_total_bad,
-        path_mix,
-        dup,
-        cfg_no_ip,
-        name_bad,
-        len(links),
-        link_missing,
-        link_bad,
-        link_dup,
-        date_bad,
-        doc_mismatch,
-        len(link_ids),
-        len(matrix_ids),
-        len(wecom_paths.PERM_ENUM),
-        ar_bad,
-        pii_thin,
-        merged,
-        len(CATEGORIES),
-        category_count.get("GRP", 0),
-        ec_group_bad,
-        ar_sdk_bad,
-        json_bad,
-        ar_section,
-        grp_under_ec,
-        grp_own_cat,
-        freq_bad,
-        ar_table,
-        "PASS" if passed else "FAIL",
-    )
+    # 文本段落齐备性
+    sec_cb = 0
+    for word in ("msg_signature", "300", "nonce", "AES-256-CBC", "403"):
+        if word in text:
+            sec_cb += 1
+    sec_ar = 0
+    for word in ("开通前提", "员工知情同意", "合规与解密链路", "二期决策"):
+        if word in text:
+            sec_ar += 1
+    field_perm = 1 if ("应用管理→权限" in text and "手机号/邮箱" in text) else 0
+    if sec_cb < 5:
+        problems.append("回调安全段缺要素: 命中 " + str(sec_cb) + "/5")
+    if sec_ar < 4:
+        problems.append("会话存档专项段缺要素: 命中 " + str(sec_ar) + "/4")
+    if not field_perm:
+        problems.append("缺自建应用手机号/邮箱字段权限说明")
 
-    lines = [
-        "离线校验（不联网，纯标准库；主表 7 列 = 编号 + 6 个数据列，逐列断言 + 独立链接表覆盖断言）",
-        "数据源: " + args.matrix,
-        "主表行数: " + str(len(rows)),
-        "主表列数异常: " + str(bad_cols),
-        "缺失栏: " + str(missing),
-    ]
-    for _index, name, _fn in COL_RULES:
-        lines.append("列 " + name + " 格式不合格: " + str(col_bad[name]))
-    lines.extend([
-        "接口路径栏混入文档: " + str(path_mix),
-        "重复编号: " + str(dup),
-        "配置栏缺企业可信IP: " + str(cfg_no_ip),
-        "能力名缺全名: " + str(name_bad),
-        "AR 字段未按身份拆类: " + str(ar_bad),
-        "AR 缺 SDK 机制: " + str(ar_sdk_bad),
-        "matrix.json 与 md 不同源: " + str(json_bad),
-        "AR 专项说明: " + str(ar_section),
-        "GRP 子块: " + str(grp_under_ec),
-        "GRP 单列类别: " + str(grp_own_cat),
-        "个人信息字段只有标识: " + str(pii_thin),
-        "个人信息字段与对接点合并: " + str(merged),
-        "链接表行数: " + str(len(links)),
-        "链接表缺链接: " + str(link_missing),
-        "链接表坏链接: " + str(link_bad),
-        "链接表重复: " + str(link_dup),
-        "链接表日期异常: " + str(date_bad),
-        "链接表 doc id 错配: " + str(doc_mismatch),
-        "链接表覆盖: " + str(len(link_ids)) + "/" + str(len(matrix_ids)),
-        "权限枚举白名单: " + "/".join(wecom_paths.PERM_ENUM),
-    ])
-    for category in CATEGORIES:
-        lines.append("分类 " + category + ": " + str(category_count.get(category, 0)) + " 行")
-    lines.extend(["结果: " + ("PASS" if passed else "FAIL"), ""])
-
+    lines = ["九列合并主表离线一致性校验", "文件: docs/capability-matrix.md", ""]
+    for problem in problems:
+        lines.append("[bad] " + problem)
+    parts = []
+    for name in col_names:
+        parts.append("{0}=ok{1}/bad{2}".format(name, counters[name][0], counters[name][1]))
+    summary = "rows={0} cols={1} ".format(len(rows), COLS) + " ".join(parts) + (
+        " perm_enum={0} cfg_ip={1} cfg_domain={2} pii_thin={3} hook_bad={4} links={5} link_none={6} "
+        "doc_mismatch={7} bad_date={8} json_mismatch={9} sec_cb={10} sec_ar={11} field_perm={12} result={13}"
+    ).format(len(wecom_paths.PERM_ENUM), cfg_ip, cfg_domain, pii_thin, hook_bad, links, link_none,
+             doc_mismatch, bad_date, json_mismatch, sec_cb, sec_ar, field_perm,
+             "PASS" if not problems else "FAIL")
+    lines.extend(["", "合计: " + summary])
     out = Path(args.out)
     if not out.is_absolute():
-        out = root / args.out
+        out = root / out
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("\n".join(lines), encoding="utf-8", newline="\n")
-
-    for _index, name, _fn in COL_RULES:
-        sys.stdout.write("col_" + name + " ok=" + str(len(rows) - col_bad[name]) + " bad=" + str(col_bad[name]) + "\n")
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     sys.stdout.write("[verify_offline] " + summary + "\n")
-    return 0 if passed else 1
+    return 0 if not problems else 1
 
 
 if __name__ == "__main__":

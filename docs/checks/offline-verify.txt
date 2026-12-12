@@ -1,38 +1,5 @@
-离线校验（不联网，纯标准库；主表 7 列 = 编号 + 6 个数据列，逐列断言 + 独立链接表覆盖断言）
-数据源: docs/capability-matrix.md
-主表行数: 21
-主表列数异常: 0
-缺失栏: 0
-列 path 格式不合格: 0
-列 perm 格式不合格: 0
-列 freq 格式不合格: 0
-列 cfg 格式不合格: 0
-列 pii 格式不合格: 0
-列 hook 格式不合格: 0
-接口路径栏混入文档: 0
-重复编号: 0
-配置栏缺企业可信IP: 0
-能力名缺全名: 0
-AR 字段未按身份拆类: 0
-AR 缺 SDK 机制: 0
-matrix.json 与 md 不同源: 0
-AR 专项说明: 1
-GRP 子块: 1
-GRP 单列类别: 0
-个人信息字段只有标识: 0
-个人信息字段与对接点合并: 0
-链接表行数: 21
-链接表缺链接: 0
-链接表坏链接: 0
-链接表重复: 0
-链接表日期异常: 0
-链接表 doc id 错配: 0
-链接表覆盖: 21/21
-权限枚举白名单: 自建/通讯录/客户联系/自建+客户联系/存档
-分类 AUTH: 1 行
-分类 CT: 3 行
-分类 EC: 7 行
-分类 MSG+CB: 8 行
-分类 GRP: 2 行
-分类 AR: 0 行
-结果: PASS
+九列合并主表离线一致性校验
+文件: docs/capability-matrix.md
+
+
+合计: rows=22 cols=9 col_path=ok22/bad0 col_perm=ok22/bad0 col_freq=ok22/bad0 col_cfg=ok22/bad0 col_pii=ok22/bad0 col_hook=ok22/bad0 perm_enum=4 cfg_ip=20 cfg_domain=2 pii_thin=0 hook_bad=0 links=21 link_none=1 doc_mismatch=0 bad_date=0 json_mismatch=0 sec_cb=5 sec_ar=4 field_perm=1 result=PASS
