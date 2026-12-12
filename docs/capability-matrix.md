@@ -60,7 +60,7 @@
 | CB-02 成员变更事件 | 事件 change_contact：企业微信 POST 至 /wecom/callback（event=change_contact，含 create_user、update_user、delete_user） | 权限类别：通讯录；通讯录同步 secret；成员变更事件读取；通讯录同步助手、代开发自建应用或上游共享应用；自建应用接收需在应用内配置接收消息 | 随成员变更推送；2022-08-15 后通讯录助手新配置的 URL 仅回调 UserID 与 Department | 通讯录同步→接收事件服务器→配置回调 URL、Token、EncodingAESKey→配置企业可信IP | 变更前/后 userid、姓名、部门、手机、事件类型、时间戳（事件体含 Mobile/Email/Position） | CRM 联系人员工主数据增量同步；管家人员异动处理 |
 | CB-03 外部联系人变更事件 | 事件 change_external_contact：企业微信 POST 至 /wecom/callback（add、edit、del 等 change_type） | 权限类别：自建+客户联系；客户联系 secret；外部联系人事件读取；自建应用须加入客户联系可调用接口的应用，并开启外部联系人变更回调；代开发需客户基础信息权限 | 随事件推送；事件不含聊天内容 | 客户联系→接收事件服务器→配置回调 URL、Token、EncodingAESKey→配置企业可信IP→开启外部联系人变更回调 | 唯一标识 ExternalUserID；UserID（服务人员）、State、WelcomeCode、变更类型、时间戳；姓名/备注需另调 EC-02 | CRM 联系人自动建档与解绑；管家欢迎语与服务任务 |
 
-## 4. 客户群
+### 3.3 客户群
 
 | 能力名 | 接口路径 | 所需权限 | 调用频率限制 | 管理后台配置 | 个人信息字段 | 对接点 |
 | --- | --- | --- | --- | --- | --- | --- |

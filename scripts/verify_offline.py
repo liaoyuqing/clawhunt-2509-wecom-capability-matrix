@@ -195,9 +195,9 @@ def main(argv=None):
         if len(cells) != EXPECTED_COLS:
             bad_cols += 1
 
-    cat7 = len({id_value.split("-")[0] for id_value, _cells in rows} - {"AR"})
     ar_section = 1 if "会话内容存档（专项" in matrix_text else 0
-    grp_separate = 1 if re.search(r"^## \d+\. 客户群", matrix_text, re.M) else 0
+    grp_under_ec = 1 if re.search(r"^### 3\.3 客户群", matrix_text, re.M) else 0
+    grp_own_cat = 1 if re.search(r"^## \d+\. 客户群", matrix_text, re.M) else 0
     json_bad = 0
     json_path = root / args.matrix_json
     try:
@@ -339,14 +339,14 @@ def main(argv=None):
         and ar_sdk_bad == 0
         and json_bad == 0
         and ar_section == 1
-        and grp_separate == 1
-        and cat7 >= 6
+        and grp_under_ec == 1
+        and grp_own_cat == 0
     )
 
     summary = (
         "rows={0} cols={1} missing={2} col_bad={3} path_mix={4} dup={5} cfg_ip={6} name_bad={7} "
         "link_rows={8} link_missing={9} link_bad={10} link_dup={11} link_date_bad={12} link_doc_mismatch={13} "
-        "link_cover={14}/{15} perm_enum={16} ar_bad={17} pii_thin={18} merged={19} cat6={20} grp={21} ec_group={22} ar_sdk={23} json_bad={24} ar_section={25} grp_separate={26} cat7={27} result={28}"
+        "link_cover={14}/{15} perm_enum={16} ar_bad={17} pii_thin={18} merged={19} cat6={20} grp={21} ec_group={22} ar_sdk={23} json_bad={24} ar_section={25} grp_under_ec={26} grp_own_cat={27} result={28}"
     ).format(
         len(rows),
         EXPECTED_COLS,
@@ -374,8 +374,8 @@ def main(argv=None):
         ar_sdk_bad,
         json_bad,
         ar_section,
-        grp_separate,
-        cat7,
+        grp_under_ec,
+        grp_own_cat,
         "PASS" if passed else "FAIL",
     )
 
@@ -397,7 +397,8 @@ def main(argv=None):
         "AR 缺 SDK 机制: " + str(ar_sdk_bad),
         "matrix.json 与 md 不同源: " + str(json_bad),
         "AR 专项说明: " + str(ar_section),
-        "GRP 单列类别: " + str(grp_separate),
+        "GRP 子块: " + str(grp_under_ec),
+        "GRP 单列类别: " + str(grp_own_cat),
         "个人信息字段只有标识: " + str(pii_thin),
         "个人信息字段与对接点合并: " + str(merged),
         "链接表行数: " + str(len(links)),
