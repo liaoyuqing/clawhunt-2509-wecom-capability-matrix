@@ -40,9 +40,9 @@ COLUMNS = [
     (6, "对接点"),
 ]
 MIN_CELL_CHARS = 4
-MIN_ROWS = 22
+MIN_ROWS = 21
 CATEGORY_BY_PREFIX = {"AUTH": "AUTH", "CT": "CT", "EC": "EC", "MSG": "MSG+CB", "TB": "MSG+CB", "CB": "MSG+CB", "GRP": "GRP", "AR": "AR"}
-MIN_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 7, "MSG+CB": 8, "GRP": 2, "AR": 1}
+MIN_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 7, "MSG+CB": 8, "GRP": 2}
 AR_PII_ANCHORS = ("员工：", "外部：", "内容：", "敏感词", "员工个人知情同意")
 AR_SDK_ANCHORS = ("GetChatData", "DecryptData", "SDK")
 
@@ -330,7 +330,9 @@ def main(argv=None):
     stats["ar_section"] = 1 if "会话内容存档（专项" in text else 0
     stats["grp_under_ec"] = 1 if re.search(r"^### 3\.3 客户群", text, re.M) else 0
     stats["grp_own_cat"] = 1 if re.search(r"^## \d+\. 客户群", text, re.M) else 0
-    if stats["ar_section"] != 1 or stats["grp_under_ec"] != 1 or stats["grp_own_cat"] != 0:
+    _ar = re.search(r"会话内容存档（专项(.*?)(?=^## |\Z)", text, re.S | re.M)
+    stats["ar_table"] = 1 if _ar and "| 能力名 |" in _ar.group(1) else 0
+    if stats["ar_section"] != 1 or stats["ar_table"] != 0 or stats["grp_under_ec"] != 1 or stats["grp_own_cat"] != 0:
         stats["failed"] = True
     report = render(path, findings, stats, today)
 
@@ -354,10 +356,10 @@ def main(argv=None):
         body.append("RESULT=" + ("PASS" if not stats["failed"] else "FAIL"))
         stats_path.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
 
-    summary = "[check_matrix] rows={0} cols={1} data_cols=6 bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} merged={11} ar_bad={12} pii_thin={13} categories=6 grp={14} ec_group={15} ar_sdk={16} ar_section={17} grp_under_ec={18} grp_own_cat={19} freq_bad={20} result={21}".format(
+    summary = "[check_matrix] rows={0} cols={1} data_cols=6 bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} merged={11} ar_bad={12} pii_thin={13} categories=6 grp={14} ec_group={15} ar_sdk={16} ar_section={17} grp_under_ec={18} grp_own_cat={19} freq_bad={20} ar_table={21} result={22}".format(
         stats["rows"], stats["cols"], stats["bad_cols"], stats["missing"], stats["path_mix"], stats["path_mismatch"],
         stats["link_rows"], stats["link_missing"], stats["link_extra"], stats["bad_date"], stats["dup"], stats["merged"], stats["ar_bad"], stats["pii_thin"],
-        stats["counts"].get("GRP", 0), stats["ec_group_bad"], stats["ar_sdk_bad"], stats["ar_section"], stats["grp_under_ec"], stats["grp_own_cat"], stats["freq_bad"],
+        stats["counts"].get("GRP", 0), stats["ec_group_bad"], stats["ar_sdk_bad"], stats["ar_section"], stats["grp_under_ec"], stats["grp_own_cat"], stats["freq_bad"], stats["ar_table"],
         "PASS" if not stats["failed"] else "FAIL",
     )
     sys.stdout.write(summary + "\n")

@@ -32,7 +32,7 @@ DOC_RE = re.compile(r"https://developer\.work\.weixin\.qq\.com/document/path/([0
 DOC_ID_RE = re.compile(r"^[0-9]{5,6}$")
 DATE_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 PERM_RE = re.compile(r"权限类别：([^；]+)；")
-EXPECTED_ROWS = 22
+EXPECTED_ROWS = 21
 DATA_COLS = 6
 EXPECTED_COLS = 7
 MIN_CELL_CHARS = 4
@@ -53,7 +53,7 @@ CATEGORY_BY_PREFIX = {
     "AR": "AR",
 }
 CATEGORIES = ("AUTH", "CT", "EC", "MSG+CB", "GRP", "AR")
-EXPECTED_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 7, "MSG+CB": 8, "GRP": 2, "AR": 1}
+EXPECTED_BY_CATEGORY = {"AUTH": 1, "CT": 3, "EC": 7, "MSG+CB": 8, "GRP": 2}
 
 CFG_WORDS = ("配置", "开启", "加入", "设置", "创建", "开通", "范围", "IP", "权限")
 PII_WORDS = ("个人信息", "字段", "userid", "UserID", "external_userid", "ExternalUserID", "会话", "手机", "邮箱", "部门", "标签", "群", "成员", "tag", "entry")
@@ -196,6 +196,8 @@ def main(argv=None):
             bad_cols += 1
 
     ar_section = 1 if "会话内容存档（专项" in matrix_text else 0
+    _ar = re.search(r"会话内容存档（专项(.*?)(?=^## |\Z)", matrix_text, re.S | re.M)
+    ar_table = 1 if _ar and "| 能力名 |" in _ar.group(1) else 0
     grp_under_ec = 1 if re.search(r"^### 3\.3 客户群", matrix_text, re.M) else 0
     grp_own_cat = 1 if re.search(r"^## \d+\. 客户群", matrix_text, re.M) else 0
     json_bad = 0
@@ -343,6 +345,7 @@ def main(argv=None):
         and ar_sdk_bad == 0
         and json_bad == 0
         and ar_section == 1
+        and ar_table == 0
         and grp_under_ec == 1
         and grp_own_cat == 0
         and freq_bad == 0
@@ -351,7 +354,7 @@ def main(argv=None):
     summary = (
         "rows={0} cols={1} missing={2} col_bad={3} path_mix={4} dup={5} cfg_ip={6} name_bad={7} "
         "link_rows={8} link_missing={9} link_bad={10} link_dup={11} link_date_bad={12} link_doc_mismatch={13} "
-        "link_cover={14}/{15} perm_enum={16} ar_bad={17} pii_thin={18} merged={19} categories=6 grp={21} ec_group={22} ar_sdk={23} json_bad={24} ar_section={25} grp_under_ec={26} grp_own_cat={27} freq_bad={28} result={29}"
+        "link_cover={14}/{15} perm_enum={16} ar_bad={17} pii_thin={18} merged={19} categories=6 grp={21} ec_group={22} ar_sdk={23} json_bad={24} ar_section={25} grp_under_ec={26} grp_own_cat={27} freq_bad={28} ar_table={29} result={30}"
     ).format(
         len(rows),
         EXPECTED_COLS,
@@ -382,6 +385,7 @@ def main(argv=None):
         grp_under_ec,
         grp_own_cat,
         freq_bad,
+        ar_table,
         "PASS" if passed else "FAIL",
     )
 

@@ -188,15 +188,6 @@
       "同 GRP-01（客户联系→加入可调用接口的应用→配置企业可信IP→群范围）；need_name 为 1 时才返回成员昵称",
       "chat_id、name、owner、notice、member_list（userid、type、unionid、join_time、join_scene、group_nickname、name）、admin_list、member_version",
       "管家群画像；员工 AI 助手群摘要（仅元数据）；资源对接群成员清单"
-    ],
-    [
-      "AR 会话内容存档（SDK）",
-      "企业微信侧：官方会话存档 SDK `GetChatData(seq, limit, proxy, passwd, timeout)`（C++ 为 `GetChatData(sdk, seq, limit, proxy, passwd, timeout, out)`，无公开 HTTP cgi）拉取密文，`DecryptData` 解密；本系统：POST /api/archive/messages 落库",
-      "权限类别：存档；存档 secret；会话内容读取；需单独购买会话内容存档版本（办公版、服务版、企业版）并使用会话存档 secret；仅开启范围内成员可被拉取；需 RSA 私钥解密",
-      "600 次/分钟（企业级，超限返回 90312）",
-      "管理工具-会话内容存档→开通→设置开启范围（成员、部门、标签）→配置企业可信IP（存档应用）→上传 RSA2048 公钥；员工客户端不低于 2.8.9；官方 SDK 部署在客户自有服务器",
-      "员工个人知情同意（逐员工告知、可撤回；撤回停采）；员工：userid、姓名、部门；外部：external_userid、客户名、备注；内容：文本、语音转文本、文件、图片，含敏感词命中",
-      "二期决策项，一期不对接；若纳入仅供管家服务质检离线使用，需单独授权与加密存储"
     ]
   ]
 }

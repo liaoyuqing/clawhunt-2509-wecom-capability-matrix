@@ -75,10 +75,6 @@ user/list 与 user/get 是两个不同接口，前者按部门批量、后者单
 
 AR 不是普通 HTTP 能力：官方只提供会话内容存档 SDK，`GetChatData(seq, limit, proxy, passwd, timeout)` 拉密文、`DecryptData` 解密，前提是部署代理、设置存档密码并上传 RSA 公钥；本系统仅以 `POST /api/archive/messages` 落库。合规上须员工个人知情同意（逐员工告知、可撤回；撤回后停止该员工存档，管理员不可替代），仅保留近 5 天，并独立购买存档版本。因此主表只保留 AR 一行承载 6 栏，机制说明单独成本节。
 
-| 能力名 | 接口路径 | 所需权限 | 调用频率限制 | 管理后台配置 | 个人信息字段 | 对接点 |
-| --- | --- | --- | --- | --- | --- | --- |
-| AR 会话内容存档（SDK） | 企业微信侧：官方会话存档 SDK `GetChatData(seq, limit, proxy, passwd, timeout)`（C++ 为 `GetChatData(sdk, seq, limit, proxy, passwd, timeout, out)`，无公开 HTTP cgi）拉取密文，`DecryptData` 解密；本系统：POST /api/archive/messages 落库 | 权限类别：存档；存档 secret；会话内容读取；需单独购买会话内容存档版本（办公版、服务版、企业版）并使用会话存档 secret；仅开启范围内成员可被拉取；需 RSA 私钥解密 | 600 次/分钟（企业级，超限返回 90312） | 管理工具-会话内容存档→开通→设置开启范围（成员、部门、标签）→配置企业可信IP（存档应用）→上传 RSA2048 公钥；员工客户端不低于 2.8.9；官方 SDK 部署在客户自有服务器 | 员工个人知情同意（逐员工告知、可撤回；撤回停采）；员工：userid、姓名、部门；外部：external_userid、客户名、备注；内容：文本、语音转文本、文件、图片，含敏感词命中 | 二期决策项，一期不对接；若纳入仅供管家服务质检离线使用，需单独授权与加密存储 |
-
 ## 7. 官方文档链接与查阅日期（AC2 独立表）
 
 本表与主表分离：主表只列 6 个数据列（个人信息字段与对接点各占一列），官方文档链接与抓取日期集中在此，按编号与主表一一对应，每行都必须同时有 https 链接与日期。
@@ -106,10 +102,9 @@ AR 不是普通 HTTP 能力：官方只提供会话内容存档 SDK，`GetChatDa
 | CB-03 | https://developer.work.weixin.qq.com/document/path/92130 | 2026-12-11 |
 | GRP-01 | https://developer.work.weixin.qq.com/document/path/92120 | 2026-12-11 |
 | GRP-02 | https://developer.work.weixin.qq.com/document/path/92122 | 2026-12-11 |
-| AR | https://developer.work.weixin.qq.com/document/path/91774 | 2026-12-11 |
 
 ## 8. 统计
 
-- 能力项合计：22 行（AUTH 1 行；CT 3 行；EC 7 行；MSG 3 + TB 2 + CB 3 = 8 行；GRP 2 行；AR 1 行）
-- 主表每项为能力名 + 6 个数据列（合计 7 列），覆盖 AUTH/CT/EC/MSG+CB/GRP/AR 六类；官方文档链接与抓取日期见第 7 节独立表，22 行全覆盖
+- 能力项合计：21 行（AUTH 1 行；CT 3 行；EC 7 行；MSG 3 + TB 2 + CB 3 = 8 行；GRP 2 行；AR 另列专项）
+- 主表每项为能力名 + 6 个数据列（合计 7 列），覆盖六类；官方文档链接与抓取日期见第 7 节独立表，21 行全覆盖
 - 链接可达性与行数统计见 docs/checks 目录
