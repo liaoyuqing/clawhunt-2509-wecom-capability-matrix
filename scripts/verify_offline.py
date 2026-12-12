@@ -276,7 +276,7 @@ def main(argv=None):
         if id_value in ("TB-01", "TB-02") and "客户联系" not in cells[PERM_COL]:
             col_bad["perm"] += 1
             sys.stderr.write("[verify_offline] 列 perm 格式不合格: " + id_value + "（聊天工具栏须标客户联系）\n")
-        if (id_value.startswith(("CT-", "EC-", "GRP-")) or id_value == "AR") and ("次/分钟" not in cells[FREQ_COL] or cells[FREQ_COL].strip() == "90312"):
+        if (id_value.startswith(("CT-", "EC-", "GRP-")) or id_value in ("AR", "MSG-03")) and ("次/分钟" not in cells[FREQ_COL] or cells[FREQ_COL].strip() == "90312"):
             freq_bad += 1
             sys.stderr.write("[verify_offline] 频率列缺明确值: " + id_value + "\n")
         if id_value.split("-")[0] not in IP_EXEMPT and IP_ANCHOR not in cells[CFG_COL]:

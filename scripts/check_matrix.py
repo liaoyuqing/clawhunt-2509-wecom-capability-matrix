@@ -149,7 +149,7 @@ def validate(rows, links, today):
         if DOC_RE.search(path_cell):
             problems.append("接口路径栏混入官方文档链接")
             path_mix += 1
-        if (item.startswith(("CT-", "EC-", "GRP-")) or item == "AR") and (len(cells) <= 3 or "次/分钟" not in cells[3] or cells[3].strip() == "90312"):
+        if (item.startswith(("CT-", "EC-", "GRP-")) or item in ("AR", "MSG-03")) and (len(cells) <= 3 or "次/分钟" not in cells[3] or cells[3].strip() == "90312"):
             problems.append("频率列须含明确值（次/分钟），不得裸 90312")
             freq_bad += 1
         if item.startswith("EC-") and "groupchat" in path_cell:

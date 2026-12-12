@@ -121,7 +121,7 @@
       "MSG-03 更新模板卡片消息",
       "POST /cgi-bin/message/update_template_card",
       "权限类别：自建；自建应用 secret；模板卡片更新；自建应用；response_code 有效期 72 小时且仅可使用一次",
-      "受 90312 基础频控约束，并占用 MSG-01 的消息频控额度",
+      "600 次/分钟（企业级，超限返回 90312）；response_code 72 小时有效，并占用 MSG-01 的消息频控额度",
       "同 MSG-02；配置卡片按钮回调地址→配置企业可信IP",
       "接收人 userid、response_code、卡片正文（可含姓名）",
       "管家工单状态回写卡片；员工 AI 助手多轮确认"
