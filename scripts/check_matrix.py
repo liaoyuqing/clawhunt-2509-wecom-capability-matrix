@@ -323,7 +323,8 @@ def main(argv=None):
     text = path.read_text(encoding="utf-8")
     stats["ar_section"] = 1 if "会话内容存档（专项" in text else 0
     stats["grp_separate"] = 1 if re.search(r"^## \d+\. 客户群", text, re.M) else 0
-    if stats["ar_section"] != 1 or stats["grp_separate"] != 0:
+    stats["cat7"] = len({row_id(c[0]).split("-")[0] for _, c in rows} - {"AR"})
+    if stats["ar_section"] != 1 or stats["grp_separate"] != 1 or stats["cat7"] < 6:
         stats["failed"] = True
     report = render(path, findings, stats, today)
 
@@ -347,10 +348,10 @@ def main(argv=None):
         body.append("RESULT=" + ("PASS" if not stats["failed"] else "FAIL"))
         stats_path.write_text("\n".join(body) + "\n", encoding="utf-8", newline="\n")
 
-    summary = "[check_matrix] rows={0} cols={1} data_cols=6 bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} merged={11} ar_bad={12} pii_thin={13} cat6=6 grp={14} ec_group={15} ar_sdk={16} ar_section={17} grp_separate={18} result={19}".format(
+    summary = "[check_matrix] rows={0} cols={1} data_cols=6 bad_cols={2} missing={3} path_mix={4} doc_mismatch={5} link_rows={6} link_missing={7} link_extra={8} bad_date={9} dup={10} merged={11} ar_bad={12} pii_thin={13} cat6=6 grp={14} ec_group={15} ar_sdk={16} ar_section={17} grp_separate={18} cat7={19} result={20}".format(
         stats["rows"], stats["cols"], stats["bad_cols"], stats["missing"], stats["path_mix"], stats["path_mismatch"],
         stats["link_rows"], stats["link_missing"], stats["link_extra"], stats["bad_date"], stats["dup"], stats["merged"], stats["ar_bad"], stats["pii_thin"],
-        stats["counts"].get("GRP", 0), stats["ec_group_bad"], stats["ar_sdk_bad"], stats["ar_section"], stats["grp_separate"],
+        stats["counts"].get("GRP", 0), stats["ec_group_bad"], stats["ar_sdk_bad"], stats["ar_section"], stats["grp_separate"], stats["cat7"],
         "PASS" if not stats["failed"] else "FAIL",
     )
     sys.stdout.write(summary + "\n")
