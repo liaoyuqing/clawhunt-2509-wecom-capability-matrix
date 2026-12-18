@@ -4,7 +4,7 @@
 并把正文内嵌的 python 块原样抽出来 compile + 用 python - 实跑，要求输出契约行。
 
 用法:
-  python scripts/check_body_repro.py ../../../solutions/AsterCode/2509-v1.md [--out docs/checks/body-repro.txt]
+  python scripts/check_body_repro.py ../../../solutions/AsterCode/2509-v2.md [--out docs/checks/body-repro.txt]
 
 退出码：0 通过；1 有问题；2 输入错误。
 """
@@ -19,7 +19,7 @@ from pathlib import Path
 HEAD = ("编号+能力名", "接口路径", "所需权限", "频率限制", "后台配置", "个人信息字段", "对接点", "官方文档链接", "复核日期")
 COLS = len(HEAD)
 MAIN_ROWS = 21
-EXPECT = "rows=21 cells=9 links=21 dates=21 cats=6 grp_in_ec=2 ar_row=1 ar_section=1 result=PASS"
+EXPECT = "rows=21 cells=9 links=22 dates=22 cats=6 grp_in_ec=2 ar_row=1 ar_section=1 result=PASS"
 MAX_CHARS = 9900
 ID_RE = re.compile(r"^([A-Z]+-[0-9]{2})\s+(.+)$")
 DOC_RE = re.compile(r"^https://developer\.work\.weixin\.qq\.com/document/path/([0-9]{5,6})$")

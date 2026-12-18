@@ -132,11 +132,11 @@ python scripts/check_constant_path.py
 
 ## 正文自检口径
 
-交付正文内嵌一个纯标准库 python 块：22 行逗号分隔摘要（编号, doc, 权限类, 个人信息锚点, 配置锚点），抽取后 python - 可直接跑，输出 rows=21 cells=9 links=21 dates=21 cats=6 grp_in_ec=2 ar_row=1 ar_section=1 result=PASS，正文同时贴该 stdout。
+交付正文内嵌一个纯标准库 python 块：22 行逗号分隔摘要（编号, doc, 权限类, 个人信息锚点, 配置锚点），抽取后 python - 可直接跑，输出 rows=21 cells=9 links=22 dates=22 cats=6 grp_in_ec=2 ar_row=1 ar_section=1 result=PASS，正文同时贴该 stdout。
 
-仓库侧 check_body_repro.py 再读正文渲染出来的九列表，逐行断言 9 格、22 条官方链接、22 个日期、六类齐备、GRP 2、AR-01 在表内，并抽取正文 python 块 compile + 实跑核对 stdout；内嵌块与仓库脚本的 links/dates 相差 1，仅因内嵌块只数 21 个能力行。
+仓库侧 check_body_repro.py 再读正文渲染出来的九列表，逐行断言 9 格、22 条官方链接、22 个日期、六类齐备、GRP 2、AR-01 在表内，并抽取正文 python 块 compile + 实跑核对 stdout；内嵌块与本脚本的 links=22、dates=22 一致，均覆盖表内 22 行。
 
-统计口径：内嵌 python 块的 rows / links / dates 只数 21 个能力行，AR-01 单列为 ar_row=1；仓库脚本的 links=22、dates=22 指表内全部行（含 AR-01）。
+统计口径：内嵌 python 块与仓库脚本的 links=22、dates=22 均指表内全部行（含 AR-01）；rows=21 只数 21 个能力行，AR-01 单列为 ar_row=1。
 
 ## 如何扩展清单
 
