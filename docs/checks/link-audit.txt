@@ -1,8 +1,8 @@
-WeCom official doc link audit (page titles fetched 2026-12-11)
+WeCom official doc link audit (page titles fetched 2026-12-18; matrix v1.3)
 Method: GET https://developer.work.weixin.qq.com/document/path/<id>, read <title>, compare with interface semantics;
         and search the page body for endpoint tokens such as user/list, user/get, change_external_contact.
 Columns: interface id | interface name | path id | page title | verdict
-Scope: 22 行主表 = 21 条官方链接（下表）+ TB-02 自研接口桩占位（见文末 note），复核日期 2026-12-11
+Scope: 22 行主表 = 22 条官方文档链接（每行均为官方页）；复核日期 2026-12-11，返修复核 2026-12-18
 
 AUTH-01 | 获取 access_token | 91039 | 获取access_token | OK
 CT-01 | 获取部门列表 | 90208 | 获取部门列表 | OK
@@ -21,13 +21,15 @@ MSG-01 | 发送应用消息 | 90236 | 发送应用消息 | OK
 MSG-02 | 模板卡片消息 | 101032 | 模板卡片类型 | OK
 MSG-03 | 更新模板卡片消息 | 94888 | 更新模版卡片消息 | OK
 TB-01 | 聊天工具栏入口识别 | 91789 | 聊天工具栏接口 | OK
+TB-02 | 获取当前外部联系人 | 100746 | 获取当前客户ID | OK
 CB-01 | 回调配置与加解密 | 90930 | 回调配置 | OK
 CB-02 | 成员变更事件 | 90970 | 成员变更通知 | OK
 CB-03 | 外部联系人变更事件 | 92130 | 事件格式 | OK
-AR | 会话内容存档（SDK） | 91774 | 获取会话内容 | OK
+AR-01 | 会话内容存档 | 91774 | 获取会话内容 | OK
 
-total: rows=21 links=21 ok=21 fixed=0 result=PASS
-note: TB-02（JS-SDK ww.getCurExternalContact）主表链接栏按自研接口桩口径写占位文本，不再作为官方链接计数；其官方文档为 100746（获取当前客户ID，审计旧记录：TB-02 | 获取当前外部联系人 | 100746 | 获取当前客户ID | OK），如需引用可改回该链接。
+total: rows=22 links=22 ok=22 fixed=0 result=PASS
+note: TB-02 的 ww.getCurExternalContact 官方 JS-SDK 页面为 100746（获取当前客户ID）；主表链接栏已改为该页，并按每项附官方链接口径计入。
+note: CT-02 -> 90201 (body contains user/list) and CT-03 -> 90196 (body contains user/get) verified OK; CT-01 90208 body contains department/list and the new API guidance.
 note: pages 101032 and 91774 are script-rendered without cgi literals; judged by title and semantics.
-note: CT-02 -> 90201 (body contains user/list) and CT-03 -> 90196 (body contains user/get) verified OK.
+note: 主表表下新增引用的 90312 页面标题为「访问频率限制」，逐条命中基础频率数值，见 docs/checks/links.txt 与官方原文摘录。
 note: AR 行编号在本仓库统一为 AR-01，文档 91774。

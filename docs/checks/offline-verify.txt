@@ -2,4 +2,4 @@
 文件: docs/capability-matrix.md
 
 
-合计: rows=22 cols=9 col_path=ok22/bad0 col_perm=ok22/bad0 col_freq=ok22/bad0 col_cfg=ok22/bad0 col_pii=ok22/bad0 col_hook=ok22/bad0 perm_enum=4 cfg_ip=20 cfg_domain=2 pii_thin=0 hook_bad=0 links=21 link_none=1 doc_mismatch=0 bad_date=0 json_mismatch=0 sec_cb=5 sec_ar=4 field_perm=1 result=PASS
+合计: rows=22 cols=9 col_path=ok22/bad0 col_perm=ok22/bad0 col_freq=ok22/bad0 col_cfg=ok22/bad0 col_pii=ok22/bad0 col_hook=ok22/bad0 perm_enum=4 cfg_ip=20 cfg_domain=2 pii_thin=0 hook_bad=0 links=22 link_none=0 doc_mismatch=0 bad_date=0 json_mismatch=0 sec_cb=5 sec_ar=4 field_perm=1 field_rows=2 base_freq_ok=13 base_freq_bad=0 legacy=1 result=PASS

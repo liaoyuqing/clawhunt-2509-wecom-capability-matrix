@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""离线一致性校验（九列合并表口径）：逐列断言六栏、链接、日期、权限口径、个人信息字段、对接点全名，
-并校验 docs/matrix.json 与 Markdown 主表同源、回调安全段与会话存档专项段齐备。
+"""离线一致性校验（九列合并表口径，返修1）：逐列断言六栏、22 条官方链接、日期、权限口径、个人信息字段、对接点全名，
+并校验 docs/matrix.json 与 Markdown 主表同源、回调安全段与会话存档专项段齐备、旧口径无残留。
 
 用法:
   python scripts/verify_offline.py --root . --out docs/checks/offline-verify.txt
@@ -22,12 +22,12 @@ import wecom_paths
 HEAD = ("编号+能力名", "接口路径", "所需权限", "频率限制", "后台配置", "个人信息字段", "对接点", "官方文档链接", "复核日期")
 COLS = len(HEAD)
 EXPECTED_ROWS = 22
-PLACEHOLDER = "无官方文档（自研接口桩）"
 ID_RE = re.compile(r"^([A-Z]+-[0-9]{2})\s+(.+)$")
 DOC_RE = re.compile(r"^https://developer\.work\.weixin\.qq\.com/document/path/([0-9]{5,6})$")
 DATE_RE = re.compile(r"^([0-9]{4})-([0-9]{2})-([0-9]{2})$")
 CATEGORY = {"AUTH": "AUTH", "CT": "CT", "EC": "EC", "GRP": "EC", "MSG": "MSG", "TB": "TB", "CB": "CB", "AR": "AR"}
 CATS = ("AUTH", "CT", "EC", "MSG", "TB", "CB")
+LEGACY_PHRASES = ("客户联系 secret", "600 次/分钟", "通讯录同步开 API", "应用管理→权限", "手机号/邮箱字段权限", "单独勾选", "勾选手机号/邮箱", "无官方文档", "自研接口桩", "占位")
 
 
 def split_row(line):
@@ -126,6 +126,9 @@ def main(argv=None):
     grp = 0
     cfg_ip = 0
     cfg_domain = 0
+    field_rows = 0
+    base_freq_ok = 0
+    base_freq_bad = 0
     for cells in rows:
         if len(cells) != COLS:
             problems.append("行格数不是 9: " + "|".join(cells[:2]))
@@ -160,6 +163,12 @@ def main(argv=None):
         counters["col_freq"][0 if ok else 1] += 1
         if not ok:
             problems.append("col_freq 不合格: " + row_id)
+        if row_id in wecom_paths.BASE_FREQ_ROWS:
+            if all(token in (freq or "") for token in wecom_paths.BASE_FREQ_TOKENS):
+                base_freq_ok += 1
+            else:
+                base_freq_bad += 1
+                problems.append("col_freq 缺 90312 官方基础频率数值: " + row_id)
         # col_cfg
         if row_id.startswith("TB-"):
             ok = "可信域名" in (cfg or "")
@@ -184,6 +193,11 @@ def main(argv=None):
         counters["col_pii"][0 if ok else 1] += 1
         if not ok:
             problems.append("col_pii 不合格: " + row_id)
+        if row_id in ("CT-02", "CT-03"):
+            if all("OAuth2" in (value or "") for value in (perm, cfg, pii)):
+                field_rows += 1
+            else:
+                problems.append("通讯录敏感字段 OAuth2 授权口径缺失: " + row_id)
         # col_hook
         ok = check_hook(hook)
         counters["col_hook"][0 if ok else 1] += 1
@@ -192,16 +206,14 @@ def main(argv=None):
             problems.append("col_hook 非工单全名: " + row_id + "（" + hook + "）")
         # link / date
         expected = wecom_paths.expected_doc(row_id)
-        if expected is None:
-            ok = link.startswith(PLACEHOLDER)
+        match = DOC_RE.match(link or "")
+        ok = bool(match) and match.group(1) == expected
+        if not ok:
             link_none += 1
-        else:
-            match = DOC_RE.match(link or "")
-            ok = bool(match) and match.group(1) == expected
             if match and match.group(1) != expected:
                 doc_mismatch += 1
-            if ok:
-                links += 1
+        else:
+            links += 1
         if not ok:
             problems.append("链接列不合格: " + row_id + "（" + link + "）")
         parsed = parse_date(date_cell)
@@ -254,13 +266,17 @@ def main(argv=None):
     for word in ("开通前提", "员工知情同意", "合规与解密链路", "二期决策"):
         if word in text:
             sec_ar += 1
-    field_perm = 1 if ("应用管理→权限" in text and "手机号/邮箱" in text) else 0
+    legacy_hits = [word for word in LEGACY_PHRASES if word in text]
+    legacy = 0 if legacy_hits else 1
+    if legacy_hits:
+        problems.append("旧口径残留: " + "、".join(legacy_hits))
+    field_perm = 1 if all(word in text for word in ("OAuth2", "2022-06-20", "管理员", "员工本人", "手机号", "邮箱")) and "应用管理→权限" not in text and "单独勾选" not in text and "勾选手机号/邮箱" not in text else 0
     if sec_cb < 5:
         problems.append("回调安全段缺要素: 命中 " + str(sec_cb) + "/5")
     if sec_ar < 4:
         problems.append("会话存档专项段缺要素: 命中 " + str(sec_ar) + "/4")
     if not field_perm:
-        problems.append("缺自建应用手机号/邮箱字段权限说明")
+        problems.append("缺通讯录敏感字段 OAuth2 授权口径或仍含旧字段权限说法")
 
     lines = ["九列合并主表离线一致性校验", "文件: docs/capability-matrix.md", ""]
     for problem in problems:
@@ -270,9 +286,11 @@ def main(argv=None):
         parts.append("{0}=ok{1}/bad{2}".format(name, counters[name][0], counters[name][1]))
     summary = "rows={0} cols={1} ".format(len(rows), COLS) + " ".join(parts) + (
         " perm_enum={0} cfg_ip={1} cfg_domain={2} pii_thin={3} hook_bad={4} links={5} link_none={6} "
-        "doc_mismatch={7} bad_date={8} json_mismatch={9} sec_cb={10} sec_ar={11} field_perm={12} result={13}"
+        "doc_mismatch={7} bad_date={8} json_mismatch={9} sec_cb={10} sec_ar={11} field_perm={12} "
+        "field_rows={13} base_freq_ok={14} base_freq_bad={15} legacy={16} result={17}"
     ).format(len(wecom_paths.PERM_ENUM), cfg_ip, cfg_domain, pii_thin, hook_bad, links, link_none,
-             doc_mismatch, bad_date, json_mismatch, sec_cb, sec_ar, field_perm,
+             doc_mismatch, bad_date, json_mismatch, sec_cb, sec_ar, field_perm, field_rows,
+             base_freq_ok, base_freq_bad, legacy,
              "PASS" if not problems else "FAIL")
     lines.extend(["", "合计: " + summary])
     out = Path(args.out)

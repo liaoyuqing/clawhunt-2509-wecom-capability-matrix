@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""校验九列合并主表：22 行（21 能力 + AR-01）、每行 9 格、链接与日期非空、编号唯一、doc id 与映射一致。
+"""校验九列合并主表：22 行（21 能力 + AR-01）、每行 9 格、22 条官方文档链接与日期非空、编号唯一、doc id 与映射一致。
 
 用法:
   python scripts/check_matrix.py --file docs/capability-matrix.md \
@@ -22,7 +22,6 @@ HEAD = ("编号+能力名", "接口路径", "所需权限", "频率限制", "后
 COLS = len(HEAD)
 MAIN_ROWS = 21
 AR_ID = "AR-01"
-PLACEHOLDER = "无官方文档（自研接口桩）"
 ID_RE = re.compile(r"^([A-Z]+)-([0-9]{2})\s+(.+)$")
 DOC_RE = re.compile(r"^https://developer\.work\.weixin\.qq\.com/document/path/([0-9]{5,6})$")
 DATE_RE = re.compile(r"^([0-9]{4})-([0-9]{2})-([0-9]{2})$")
@@ -136,13 +135,13 @@ def main(argv=None):
         expected = wecom_paths.expected_doc(row_id)
         doc_id = None
         if expected is None:
-            if not link.startswith(PLACEHOLDER):
-                problems.append("无官方文档行链接栏应写占位文本: " + row_id + "（" + link + "）")
+            problems.append("缺少官方文档映射: " + row_id)
             link_none += 1
         else:
             match = DOC_RE.match(link)
             if not match:
                 problems.append("链接栏不是合法官方文档链接: " + row_id + "（" + link + "）")
+                link_none += 1
             else:
                 link_rows += 1
                 doc_id = match.group(1)

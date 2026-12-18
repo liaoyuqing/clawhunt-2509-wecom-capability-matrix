@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""校验交付正文：九列合并表结构、链接/日期覆盖、六类齐备、AR-01 行与专项段，
+"""校验交付正文：九列合并表结构、22 条官方链接/日期覆盖、六类齐备、AR-01 行与专项段，返修口径齐备，
 并把正文内嵌的 python 块原样抽出来 compile + 用 python - 实跑，要求输出契约行。
 
 用法:
@@ -19,7 +19,6 @@ from pathlib import Path
 HEAD = ("编号+能力名", "接口路径", "所需权限", "频率限制", "后台配置", "个人信息字段", "对接点", "官方文档链接", "复核日期")
 COLS = len(HEAD)
 MAIN_ROWS = 21
-PLACEHOLDER = "无官方文档（自研接口桩）"
 EXPECT = "rows=21 cells=9 links=21 dates=21 cats=6 grp_in_ec=2 ar_row=1 ar_section=1 result=PASS"
 MAX_CHARS = 9900
 ID_RE = re.compile(r"^([A-Z]+-[0-9]{2})\s+(.+)$")
@@ -81,7 +80,6 @@ def main(argv=None):
 
     ids = []
     links = 0
-    link_none = 0
     dates = 0
     cats = set()
     grp = 0
@@ -103,9 +101,7 @@ def main(argv=None):
         if prefix == "GRP":
             grp += 1
         link = cells[7]
-        if link.startswith(PLACEHOLDER):
-            link_none += 1
-        elif DOC_RE.match(link):
+        if DOC_RE.match(link):
             links += 1
         else:
             problems.append("链接列不合格: " + row_id + "（" + link + "）")
@@ -130,10 +126,8 @@ def main(argv=None):
         problems.append("AR-01 未在表内")
     if ar_link_ok != 1:
         problems.append("AR-01 链接不是 91774")
-    if links != MAIN_ROWS:
-        problems.append("官方文档链接应为 21 条，实为 " + str(links))
-    if link_none != 1:
-        problems.append("占位链接行应为 1（TB-02），实为 " + str(link_none))
+    if links != MAIN_ROWS + 1:
+        problems.append("官方文档链接应为 22 条，实为 " + str(links))
     if dates != MAIN_ROWS + 1:
         problems.append("日期列应为 22 个，实为 " + str(dates))
     if len(set(ids)) != len(ids):
@@ -151,8 +145,14 @@ def main(argv=None):
     cb_parts = sum(1 for word in ("msg_signature", "300", "nonce", "AES-256-CBC", "403") if word in text)
     if cb_parts < 5:
         problems.append("回调安全段不完整: 命中 " + str(cb_parts) + "/5")
-    if "应用管理→权限" not in text or "手机号/邮箱" not in text:
-        problems.append("缺自建应用手机号/邮箱字段权限说明")
+    if not all(word in text for word in ("OAuth2", "2022-06-20", "管理员", "员工本人", "手机号", "邮箱")):
+        problems.append("缺通讯录敏感字段 OAuth2 授权说明")
+    if "90312" not in text:
+        problems.append("缺官方频率限制 90312 引用")
+    if "100746" not in text:
+        problems.append("缺 TB-02 官方文档 100746 链接")
+    if "客户联系 可调用接口的应用" not in text:
+        problems.append("缺客户联系可调用接口的应用配置说明")
     if re.search(r"见\s*仓库|参见\s*scripts", text):
         problems.append("正文出现外链依赖表述")
     entities = len(re.findall(r"&#|&quot;|&amp;", text))

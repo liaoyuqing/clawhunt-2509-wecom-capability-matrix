@@ -2,4 +2,4 @@
 文件: docs/capability-matrix.md
 
 
-合计: rows=22 cols=9 main=21 ar_row=1 links=21 link_none=1 doc_mismatch=0 bad_date=0 dup=0 path_mix=0 cats=6 grp=2 ar_in_table=1 result=PASS
+合计: rows=22 cols=9 main=21 ar_row=1 links=22 link_none=0 doc_mismatch=0 bad_date=0 dup=0 path_mix=0 cats=6 grp=2 ar_in_table=1 result=PASS

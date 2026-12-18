@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""企业微信接口编号与官方文档 path id 的静态映射表（R55 九列合并表口径）。
+"""企业微信接口编号与官方文档 path id 的静态映射表（R55 九列合并表口径，R1 返修）。
 
 用途：给 check_matrix.py / verify_offline.py 提供「编号 → 语义 → 官方文档 id → 端点特征 → 权限类」的单一事实源。
-2026-12-11 逐条实测页面标题与页内端点字符串，审计见 docs/checks/link-audit.txt。
+2026-12-11 逐条实测页面标题与页内端点字符串，2026-12-18 返修复核；审计见 docs/checks/link-audit.txt。
 
 字段：
   name   接口语义名（与主表第 1 格「编号 + 能力名」一致）
-  doc    developer.work.weixin.qq.com/document/path/<doc>；None 表示无官方文档（自研接口桩）
+  doc    developer.work.weixin.qq.com/document/path/<doc>；22 行均为官方文档
   token  该行接口路径栏必须出现的端点或方法特征串
   class  能力归属（令牌/通讯录/客户联系/客户群/消息与回调/会话内容存档）
   perm   权限口径枚举（PERM_ENUM 白名单，verify_offline 逐行校验）
@@ -31,7 +31,7 @@ PATHS = {
     "MSG-02": {"name": "模板卡片消息", "doc": "101032", "token": "template_card", "class": "消息与回调", "perm": "自建"},
     "MSG-03": {"name": "更新模板卡片消息", "doc": "94888", "token": "update_template_card", "class": "消息与回调", "perm": "自建"},
     "TB-01": {"name": "聊天工具栏入口识别", "doc": "91789", "token": "ww.getContext", "class": "消息与回调", "perm": "客户联系"},
-    "TB-02": {"name": "获取当前外部联系人", "doc": None, "token": "ww.getCurExternalContact", "class": "消息与回调", "perm": "客户联系"},
+    "TB-02": {"name": "获取当前外部联系人", "doc": "100746", "token": "ww.getCurExternalContact", "class": "消息与回调", "perm": "客户联系"},
     "CB-01": {"name": "回调配置与加解密", "doc": "90930", "token": "msg_signature", "class": "消息与回调", "perm": "自建"},
     "CB-02": {"name": "成员变更事件", "doc": "90970", "token": "change_contact", "class": "消息与回调", "perm": "通讯录"},
     "CB-03": {"name": "外部联系人变更事件", "doc": "92130", "token": "change_external_contact", "class": "消息与回调", "perm": "客户联系"},
@@ -44,7 +44,7 @@ PERM_ENUM = ("自建", "通讯录", "客户联系", "存档")
 PERM_TOKENS = {
     "自建": ("自建应用",),
     "通讯录": ("通讯录",),
-    "客户联系": ("客户联系",),
+    "客户联系": ("自建应用", "客户联系"),
     "存档": ("存档",),
 }
 
@@ -69,12 +69,16 @@ PII_EXEMPT = ("AUTH-01", "TB-01", "EC-01", "CB-01", "CB-03")
 # 关键行必含的敏感字段
 PII_REQUIRED = {"EC-02": ("mobile",), "CB-02": ("姓名", "部门"), "AR-01": ("员工：", "外部：", "内容：")}
 
+# 使用 90312 官方基础频率的接口行（返修1）；校验官方四项数值与文档号
+BASE_FREQ_ROWS = ("CT-01", "CT-02", "CT-03", "EC-01", "EC-02", "EC-03", "EC-04", "EC-05", "EC-06", "EC-07", "GRP-01", "GRP-02", "MSG-03")
+BASE_FREQ_TOKENS = ("1 万次/分", "15 万次/小时", "2 万次/分", "60 万次/小时", "90312")
+
 # 对接点栏允许的工单原名
 HOOK_NAMES = ("CRM 联系人", "员工 AI 助手", "管家", "资源对接", "商机流转", "知识库与 SOP 工作台")
 
 
 def expected_doc(row_id):
-    """返回该编号应填的文档 id；None 表示填占位文本。"""
+    """返回该编号应填的官方文档 id。"""
     meta = PATHS.get(row_id)
     return None if meta is None else meta["doc"]
 
@@ -93,10 +97,7 @@ def check_row(row_id, doc_id, path_cell):
     if meta is None:
         return ["未登记的接口编号: " + str(row_id)]
     problems = []
-    if meta["doc"] is None:
-        if doc_id is not None:
-            problems.append("该行无官方文档，链接栏应为占位文本: " + row_id)
-    elif doc_id != meta["doc"]:
+    if doc_id != meta["doc"]:
         problems.append("文档 id 与接口语义不符: " + row_id + " 应为 " + meta["doc"] + "（" + meta["name"] + "），实为 " + str(doc_id or "空"))
     if meta["token"] not in (path_cell or ""):
         problems.append("接口路径栏缺少端点特征 " + meta["token"] + "（" + meta["name"] + "）")
